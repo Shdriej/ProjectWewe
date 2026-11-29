@@ -20,7 +20,11 @@ function parseISO(iso) {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(y, m - 1, d);
 }
-function fmtHour(h) { return `${String(h).padStart(2, "0")}:00`; }
+function fmtHour(h) {
+  const hour = h % 24;
+  const period = hour >= 12 ? "PM" : "AM";
+  return `${hour % 12 || 12}:00 ${period}`;
+}
 function fmtDate(iso) {
   return parseISO(iso).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
 }

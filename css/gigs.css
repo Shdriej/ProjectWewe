@@ -1,7 +1,8 @@
 .gigs { list-style: none; margin: 0; padding: 0; display: grid; gap: .9rem; }
 li.gig {
   display: grid; grid-template-columns: 120px 1fr auto; gap: 1.25rem; align-items: center;
-  background: var(--coal); border: 2px solid var(--iron); border-left: 6px solid var(--pink); border-radius: 8px; padding: 1rem 1.25rem;
+  background: var(--coal); border: 1px solid var(--iron); border-left: 6px solid var(--pink); border-radius: 12px; padding: 1.15rem 1.25rem;
+  box-shadow: 0 8px 24px rgba(37,52,73,.04);
 }
 li.gig .when strong { display: block; font-family: var(--display); font-weight: 800; font-size: 1.35rem; color: var(--gold-ink); line-height: 1.2; }
 li.gig .when span { font-size: .85rem; color: var(--ash); }

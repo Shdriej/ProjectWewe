@@ -7,7 +7,7 @@ A single-studio rehearsal and recording site with room availability, account sig
    ```sql
    update public.profiles
    set role = 'owner'
-   where email = lower('chidreyolaco@gmail.com');
+   where email = lower('chidrwy@gmail.com');
 
    update public.studios
    set owner_id = (
@@ -19,4 +19,3 @@ A single-studio rehearsal and recording site with room availability, account sig
 
    This grants that account access to the studio dashboard. Do not expose a Supabase secret or `service_role` key in the browser.
 
-The schema seeds the studio, its three rooms, and two sample events. Browser-only demo accounts and bookings from the old version are not migrated.

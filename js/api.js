@@ -20,7 +20,11 @@ const api = (() => {
 
   function unwrap({ data, error }) {
     if (error) {
-      const e = new Error(error.message || "Supabase request failed.");
+      const isPermissionError = error.code === "42501"
+        || /row-level security|permission denied/i.test(error.message || "");
+      const e = new Error(isPermissionError
+        ? "You do not have permission to manage this studio. Ask an admin to assign your owner role and studio."
+        : error.message || "Supabase request failed.");
       e.status = error.status || (error.code === "23505" ? 409 : 500);
       e.code = error.code;
       throw e;

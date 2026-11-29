@@ -17,6 +17,30 @@ const state = {
 function isPast(hour) { return slotStarted(state.date, hour); }
 
 /* ============ Rendering ============ */
+function renderRoomOptions() {
+  const root = $("#room-options");
+  if (!root) return;
+  root.replaceChildren();
+
+  ROOMS.forEach(room => {
+    const button = el("button", room.id === (state.pick?.roomId || focusRoom) ? "room-option active" : "room-option");
+    button.type = "button";
+    button.setAttribute("aria-pressed", room.id === (state.pick?.roomId || focusRoom) ? "true" : "false");
+    button.append(
+      el("strong", "", room.name),
+      el("span", "", room.desc),
+      el("span", "room-price", `${CURRENCY}${room.rate}/hour`)
+    );
+    button.addEventListener("click", () => {
+      state.pick = { roomId: room.id, start: state.pick?.start ?? hours[0], end: null };
+      renderRoomOptions();
+      renderTimeline();
+      renderSummary();
+    });
+    root.append(button);
+  });
+}
+
 async function refresh() {
   try {
     const s = await api.schedule(studio.id, state.date);
@@ -27,6 +51,7 @@ async function refresh() {
   }
   state.pick = null;
   $("#date").value = state.date;
+  renderRoomOptions();
   renderTimeline();
   renderList();
   renderSummary();
@@ -38,12 +63,14 @@ function renderTimeline() {
   root.replaceChildren();
 
   const ruler = el("div", "row ruler");
+  ruler.style.setProperty("--row-index", 0);
   ruler.append(el("div", "room"));
   hours.forEach(h => ruler.append(el("div", "tick", fmtHour(h))));
   root.append(ruler);
 
-  ROOMS.forEach(room => {
+  ROOMS.forEach((room, rowIndex) => {
     const row = el("div", room.id === focusRoom ? "row focus" : "row");
+    row.style.setProperty("--row-index", rowIndex + 1);
     row.setAttribute("role", "row");
     const label = el("div", "room");
     label.append(el("strong", "", room.name), el("span", "", `${room.desc} · ${CURRENCY}${room.rate}/hr`));
