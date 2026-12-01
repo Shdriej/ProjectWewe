@@ -8,6 +8,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700;800&display=swap">
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/index.css">
+  <link rel="stylesheet" href="css/gigs.css">
 </head>
 <body>
   <nav class="nav">
@@ -29,6 +31,14 @@
       </div>
       <p class="hero-location" id="studio-location"></p>
     </div>
+    <aside class="hero-side" aria-label="Studio highlights">
+      <span class="hero-side-kicker">Studizz1 studio</span>
+      <strong>Ready for your next session</strong>
+      <div class="hero-metrics">
+        <div><span>Spaces</span><b>Flexible</b></div>
+        <div><span>Bookings</span><b>Easy</b></div>
+      </div>
+    </aside>
   </header>
 
   <main class="stack home-main">
@@ -59,6 +69,8 @@
     </section>
   </main>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
   <script src="js/utils.js"></script>
   <script src="js/api.js"></script>
   <script src="js/pages/studios.js"></script>
