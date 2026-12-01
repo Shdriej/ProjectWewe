@@ -324,6 +324,27 @@ async function load(job) {
 }
 
 async function init() {
+  $("#change-password-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const form = e.target;
+    const button = form.querySelector("button[type=submit]");
+    const errorBox = $("#password-error");
+    const statusBox = $("#password-status");
+    errorBox.textContent = "";
+    statusBox.textContent = "";
+    button.disabled = true;
+    try {
+      const newPassword = $("#new-password").value;
+      if (newPassword !== $("#new-password-confirm").value) throw new Error("Passwords do not match.");
+      await api.changePassword($("#current-password").value, newPassword);
+      form.reset();
+      statusBox.textContent = "Your password has been changed.";
+    } catch (err) {
+      errorBox.textContent = err.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
   try {
     await initApp();
   } catch (err) {
@@ -334,6 +355,7 @@ async function init() {
     location.href = "login.html?next=dashboard.html";
     return;
   }
+  $("#sec-account").hidden = false;
   $("#page-sub").textContent = `Signed in as ${currentUser.name} (${currentUser.role}).`;
   $("#sec-bookings").hidden = false;
   const jobs = [load(loadMyBookings)];

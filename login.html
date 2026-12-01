@@ -25,7 +25,7 @@
 
   <main class="stack">
     <section class="authbox" aria-label="Account">
-      <div class="tabs" role="tablist">
+      <div class="tabs" id="tabs" role="tablist">
         <button type="button" role="tab" id="tab-login" aria-selected="true" aria-controls="login-form">Log in</button>
         <button type="button" role="tab" id="tab-register" aria-selected="false" aria-controls="register-form">Sign up</button>
       </div>
@@ -37,6 +37,7 @@
         <input id="login-password" type="password" autocomplete="current-password" required>
         <p class="error" id="login-error" role="alert"></p>
         <button type="submit" class="primary">Log in</button>
+        <button type="button" class="text-button" id="forgot-link">Forgot password?</button>
       </form>
 
       <form class="box" id="register-form" novalidate hidden>
@@ -49,6 +50,25 @@
         <p class="hint">At least 8 characters, with a letter and a number.</p>
         <p class="error" id="register-error" role="alert"></p>
         <button type="submit" class="primary">Create account</button>
+      </form>
+      <form class="box" id="forgot-form" novalidate hidden>
+        <p>Enter your email and we'll send you a password reset link.</p>
+        <label for="forgot-email">Email</label>
+        <input id="forgot-email" type="email" autocomplete="email" required>
+        <p class="error" id="forgot-error" role="alert"></p>
+        <p class="hint" id="forgot-status" role="status"></p>
+        <button type="submit" class="primary">Send reset link</button>
+        <button type="button" class="text-button" id="back-to-login">Back to log in</button>
+      </form>
+      <form class="box" id="reset-form" novalidate hidden>
+        <h2>Choose a new password</h2>
+        <label for="reset-password">New password</label>
+        <input id="reset-password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+        <label for="reset-password-confirm">Confirm new password</label>
+        <input id="reset-password-confirm" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+        <p class="hint">At least 8 characters, with a letter and a number.</p>
+        <p class="error" id="reset-error" role="alert"></p>
+        <button type="submit" class="primary">Update password</button>
       </form>
       <p class="hint" style="margin-top:1rem">Create an account with your email address. If email confirmation is enabled, confirm your address before logging in.</p>
     </section>

@@ -37,6 +37,13 @@ const api = (() => {
     return value.trim();
   }
 
+  function validatePassword(password) {
+    if (typeof password !== "string" || password.length < 8 || password.length > 72
+      || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+      throw new Error("Password must be 8–72 characters and include a letter and a number.");
+    }
+  }
+
   function toProfile(profile) {
     return {
       id: profile.id,
@@ -176,6 +183,12 @@ const api = (() => {
 
     me: async () => ({ user: await currentProfile() }),
 
+    hasSession: async () => {
+      const { data, error } = await client().auth.getSession();
+      if (error) throw error;
+      return Boolean(data.session);
+    },
+
     login: async (email, password) => {
       if (typeof email !== "string" || typeof password !== "string") throw new Error("Enter your email and password.");
       const { data, error } = await client().auth.signInWithPassword({
@@ -189,10 +202,7 @@ const api = (() => {
     register: async (name, email, password) => {
       const fullName = requiredText(name, "Name");
       const cleanEmail = requiredText(email, "Email").toLowerCase();
-      if (typeof password !== "string" || password.length < 8 || password.length > 72
-        || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
-        throw new Error("Password must be 8–72 characters and include a letter and a number.");
-      }
+      validatePassword(password);
       const { data, error } = await client().auth.signUp({
         email: cleanEmail,
         password,
@@ -204,6 +214,39 @@ const api = (() => {
       if (error) throw error;
       if (!data.session) return { user: null, needsEmailConfirmation: true };
       return { user: await profileFor(data.user), needsEmailConfirmation: false };
+    },
+
+    requestPasswordReset: async email => {
+      const cleanEmail = requiredText(email, "Email").toLowerCase();
+      const redirectTo = new URL("login.html?mode=reset", location.href).href;
+      const { error } = await client().auth.resetPasswordForEmail(cleanEmail, { redirectTo });
+      if (error) throw error;
+      return { ok: true };
+    },
+
+    resetPassword: async password => {
+      validatePassword(password);
+      const { data, error } = await client().auth.updateUser({ password });
+      if (error) throw error;
+      return { user: await profileFor(data.user) };
+    },
+
+    changePassword: async (currentPassword, newPassword) => {
+      validatePassword(newPassword);
+      if (typeof currentPassword !== "string" || !currentPassword) {
+        throw new Error("Enter your current password.");
+      }
+      const { data: userData, error: userError } = await client().auth.getUser();
+      if (userError) throw userError;
+      if (!userData.user) throw new Error("Log in again before changing your password.");
+      const { error: signInError } = await client().auth.signInWithPassword({
+        email: userData.user.email,
+        password: currentPassword,
+      });
+      if (signInError) throw signInError;
+      const { error } = await client().auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      return { ok: true };
     },
 
     logout: async () => unwrap(await client().auth.signOut()) || { ok: true },

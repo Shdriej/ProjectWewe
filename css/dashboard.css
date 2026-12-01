@@ -22,4 +22,6 @@ table.data select { background: var(--black); border: 2px solid var(--iron); bor
 .stackbox { display: grid; gap: 1.25rem; margin-top: 1rem; }
 .stackbox h3 { font-size: 1.5rem; letter-spacing: .03em; }
 .stackbox .sub { margin: .2rem 0 0; font-size: .88rem; color: var(--ash); }
+.dashboard-page #sec-account { max-width: 720px; }
+.dashboard-page #change-password-form h3 { margin-top: 0; }
 .pager { display: flex; align-items: center; gap: .75rem; margin-top: .9rem; font-size: .85rem; color: var(--ash); }

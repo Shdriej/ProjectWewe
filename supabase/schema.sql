@@ -482,3 +482,4 @@ from information_schema.tables
 where table_schema = 'public'
   and table_name in ('profiles', 'studios', 'rooms', 'bookings', 'gigs')
 order by table_name;
+                                                                                                                                                                                                                                                                                                                                                                     
