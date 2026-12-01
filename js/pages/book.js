@@ -7,14 +7,27 @@ let ROOMS = [];
 
 /* ============ State ============ */
 const wantedDate = params.get("date");
+function validISODate(value) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value || "") && toISO(parseISO(value)) === value;
+}
+const initialDate = validISODate(wantedDate) ? wantedDate : toISO(new Date());
 const state = {
-  date: /^\d{4}-\d{2}-\d{2}$/.test(wantedDate || "") ? wantedDate : toISO(new Date()),
+  date: initialDate,
+  calendarMonth: parseISO(initialDate),
+  rangeStart: null,
+  rangeEnd: null,
   bookings: [],
+  selectedDates: [],
+  selectedRoomId: focusRoom,
+  bookingStarted: false,
   pick: null, // { roomId, start, end } where end is exclusive; end === null while choosing
 };
 
 /* ============ Helpers ============ */
 function isPast(hour) { return slotStarted(state.date, hour); }
+function formatMoney(amount) {
+  return `${CURRENCY}${Number(amount).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+}
 
 /* ============ Rendering ============ */
 function renderRoomOptions() {
@@ -23,22 +36,56 @@ function renderRoomOptions() {
   root.replaceChildren();
 
   ROOMS.forEach(room => {
-    const button = el("button", room.id === (state.pick?.roomId || focusRoom) ? "room-option active" : "room-option");
+    const selected = room.id === state.selectedRoomId;
+    const button = el("button", selected ? "room-option active" : "room-option");
     button.type = "button";
-    button.setAttribute("aria-pressed", room.id === (state.pick?.roomId || focusRoom) ? "true" : "false");
+    button.setAttribute("aria-pressed", selected ? "true" : "false");
     button.append(
       el("strong", "", room.name),
       el("span", "", room.desc),
       el("span", "room-price", `${CURRENCY}${room.rate}/hour`)
     );
     button.addEventListener("click", () => {
-      state.pick = { roomId: room.id, start: state.pick?.start ?? hours[0], end: null };
+      if (state.selectedRoomId !== room.id) state.pick = null;
+      state.selectedRoomId = room.id;
+      state.bookingStarted = true;
+      renderBookingPhase();
       renderRoomOptions();
       renderTimeline();
+      renderSelectedDates();
       renderSummary();
     });
     root.append(button);
   });
+
+  const dateButton = $("#calendar-toggle");
+  dateButton.disabled = !state.selectedRoomId;
+  if (!state.selectedRoomId) {
+    dateButton.textContent = "Select a room first";
+    setCalendarOpen(false);
+  }
+}
+
+function renderBookingPhase() {
+  const selectedRoom = ROOMS.find(room => room.id === state.selectedRoomId);
+  const isBooking = state.bookingStarted && Boolean(selectedRoom);
+  $("main").classList.toggle("room-step", !isBooking);
+  $("main").classList.toggle("booking-mode", isBooking);
+  $("#booking-content").hidden = !isBooking;
+  $("#room-select-title").textContent = isBooking ? "Your room" : "Choose a room";
+  $("#room-select-help").hidden = isBooking;
+  $("#room-options").hidden = isBooking;
+  $("#selected-room-summary").hidden = !isBooking;
+
+  const address = `${studio.address}, ${studio.city}.`;
+  $("#studio-sub").textContent = isBooking
+    ? `${address} Choose dates and hours for ${selectedRoom.name}.`
+    : `${address} Select a room to begin booking.`;
+  if (selectedRoom) {
+    $("#selected-room-name").textContent = selectedRoom.name;
+    $("#selected-room-desc").textContent = selectedRoom.desc;
+    $("#selected-room-price").textContent = `${CURRENCY}${selectedRoom.rate}/hour`;
+  }
 }
 
 async function refresh() {
@@ -50,10 +97,12 @@ async function refresh() {
     showError(err.message);
   }
   state.pick = null;
-  $("#date").value = state.date;
+  $("#schedule-title").textContent = `Schedule · ${fmtDate(state.date)}`;
+  renderCalendar();
   renderRoomOptions();
   renderTimeline();
   renderList();
+  renderSelectedDates();
   renderSummary();
 }
 
@@ -68,8 +117,11 @@ function renderTimeline() {
   hours.forEach(h => ruler.append(el("div", "tick", fmtHour(h))));
   root.append(ruler);
 
-  ROOMS.forEach((room, rowIndex) => {
-    const row = el("div", room.id === focusRoom ? "row focus" : "row");
+  const visibleRooms = state.selectedRoomId
+    ? ROOMS.filter(room => room.id === state.selectedRoomId)
+    : ROOMS;
+  visibleRooms.forEach((room, rowIndex) => {
+    const row = el("div", "row focus");
     row.style.setProperty("--row-index", rowIndex + 1);
     row.setAttribute("role", "row");
     const label = el("div", "room");
@@ -111,11 +163,29 @@ function renderSummary() {
   const box = $("#summary");
   const btn = $("#book");
   const p = state.pick;
+  const dates = state.selectedDates.length ? state.selectedDates : [state.date];
+  const selectedRoom = ROOMS.find(room => room.id === state.selectedRoomId);
+  const duration = p && p.end !== null ? p.end - p.start : null;
+  $("#hourly-rate").textContent = selectedRoom ? `${formatMoney(selectedRoom.rate)} / hour` : "—";
+  if (selectedRoom && duration) {
+    const dailyRate = selectedRoom.rate * duration;
+    $("#daily-rate-label").textContent = `Daily rate · ${duration} hr${duration === 1 ? "" : "s"}`;
+    $("#daily-rate").textContent = `${formatMoney(dailyRate)} / date`;
+    $("#total-rate-label").textContent = `Total · ${dates.length} date${dates.length === 1 ? "" : "s"}`;
+    $("#total-rate").textContent = formatMoney(dailyRate * dates.length);
+  } else {
+    $("#daily-rate-label").textContent = "Daily rate";
+    $("#daily-rate").textContent = selectedRoom ? "Choose hours" : "—";
+    $("#total-rate-label").textContent = "Total";
+    $("#total-rate").textContent = selectedRoom ? "Choose hours and dates" : "—";
+  }
   box.classList.remove("ready");
   btn.textContent = currentUser ? "Book studio" : "Log in to book";
 
   if (!p) {
-    box.textContent = "Nothing selected yet. Click a start hour on any room, then an end hour.";
+    box.textContent = state.selectedRoomId
+      ? "Room selected. Choose a date or date range, then click a start hour and an end hour."
+      : "Choose a room first, then select dates and booking hours.";
     btn.disabled = true;
     return;
   }
@@ -127,12 +197,108 @@ function renderSummary() {
   }
   const hrs = p.end - p.start;
   box.replaceChildren(
-    el("strong", "", `${room.name}, ${fmtDate(state.date)}`),
+    el("strong", "", `${room.name} · ${dates.length} ${dates.length === 1 ? "date" : "dates"}`),
     document.createElement("br"),
-    document.createTextNode(`${fmtHour(p.start)}–${fmtHour(p.end)} (${hrs} hr) · ${CURRENCY}${hrs * room.rate}`)
+    document.createTextNode(`${fmtHour(p.start)}–${fmtHour(p.end)} (${hrs} hr${hrs === 1 ? "" : "s"} per date)`)
   );
   box.classList.add("ready");
+  btn.textContent = currentUser ? `Book ${dates.length} ${dates.length === 1 ? "session" : "sessions"}` : "Log in to book";
   btn.disabled = false;
+}
+
+function renderSelectedDates() {
+  const summary = $("#selected-dates");
+  if (!state.selectedRoomId) {
+    $("#calendar-toggle").textContent = "Select a room first";
+    summary.textContent = "Choose a room before selecting booking dates.";
+    return;
+  }
+  if (!state.rangeStart) {
+    $("#calendar-toggle").textContent = `Choose dates · ${parseISO(state.date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`;
+    summary.textContent = `No date range selected. ${fmtDate(state.date)} will be used.`;
+    return;
+  }
+  if (!state.rangeEnd) {
+    $("#calendar-toggle").textContent = `Choose dates · ${parseISO(state.rangeStart).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`;
+    summary.textContent = `Start: ${fmtDate(state.rangeStart)}. Choose an end date, or book this day only.`;
+    return;
+  }
+  const start = parseISO(state.rangeStart).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  const end = parseISO(state.rangeEnd).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  $("#calendar-toggle").textContent = `Change dates · ${start} – ${end}`;
+  summary.textContent = `${fmtDate(state.rangeStart)} – ${fmtDate(state.rangeEnd)} (${state.selectedDates.length} dates)`;
+}
+
+function renderCalendar() {
+  const month = state.calendarMonth;
+  const year = month.getFullYear();
+  const monthIndex = month.getMonth();
+  $("#calendar-month").textContent = month.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+
+  const calendar = $("#calendar");
+  calendar.replaceChildren();
+  const firstDay = new Date(year, monthIndex, 1).getDay();
+  const gridStart = new Date(year, monthIndex, 1 - firstDay);
+  const today = toISO(new Date());
+  const maxDate = shiftDate(today, 90);
+  const rangeEnd = state.rangeEnd || state.rangeStart;
+
+  for (let i = 0; i < 42; i++) {
+    const date = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
+    const iso = toISO(date);
+    const inRange = Boolean(state.rangeStart && iso >= state.rangeStart && iso <= rangeEnd);
+    const day = el("button", "calendar-day", String(date.getDate()));
+    day.type = "button";
+    day.disabled = iso < today || iso > maxDate;
+    day.setAttribute("aria-label", `${fmtDate(iso)}${day.disabled ? ", unavailable" : ""}`);
+    day.setAttribute("aria-pressed", inRange ? "true" : "false");
+    if (date.getMonth() !== monthIndex) day.classList.add("outside-month");
+    if (iso === today) day.classList.add("today");
+    if (inRange) day.classList.add("in-range");
+    if (iso === state.rangeStart) day.classList.add("range-start");
+    if (iso === state.rangeEnd) day.classList.add("range-end");
+    day.addEventListener("click", () => selectDate(iso));
+    calendar.append(day);
+  }
+
+  const help = $("#calendar-help");
+  if (!state.rangeStart) {
+    help.textContent = "Choose a start date; choose another date to make a range.";
+  } else if (!state.rangeEnd) {
+    help.textContent = `Start: ${fmtDate(state.rangeStart)}. Choose an end date, or keep it as a single day.`;
+  } else {
+    help.textContent = `${fmtDate(state.rangeStart)} – ${fmtDate(state.rangeEnd)} · click a date to start a new range.`;
+  }
+}
+
+function selectDate(date) {
+  showError("");
+  const today = toISO(new Date());
+  if (date < today || date > shiftDate(today, 90)) {
+    showError("Choose dates within the next 90 days.");
+    return;
+  }
+
+  if (!state.rangeStart || state.rangeEnd) {
+    state.rangeStart = date;
+    state.rangeEnd = null;
+  } else if (date < state.rangeStart) {
+    state.rangeEnd = state.rangeStart;
+    state.rangeStart = date;
+  } else {
+    state.rangeEnd = date;
+  }
+
+  const end = state.rangeEnd || state.rangeStart;
+  state.selectedDates = [];
+  for (let day = state.rangeStart; day <= end; day = shiftDate(day, 1)) {
+    state.selectedDates.push(day);
+  }
+  state.date = date;
+  if (date.slice(0, 7) !== toISO(state.calendarMonth).slice(0, 7)) {
+    state.calendarMonth = parseISO(date);
+  }
+  refresh();
 }
 
 function renderList() {
@@ -168,6 +334,7 @@ function renderList() {
 
 function renderWho() {
   const box = $("#who");
+  $("#client-name-field").hidden = !currentUser || !["owner", "admin"].includes(currentUser.role);
   box.replaceChildren();
   if (currentUser) {
     box.textContent = `Booking as ${currentUser.name} (${currentUser.email})`;
@@ -188,6 +355,7 @@ function choose(roomId, h) {
   showError("");
   // First click, a different room, or a finished selection: start over
   if (!p || p.roomId !== roomId || p.end !== null) {
+    state.selectedRoomId = roomId;
     state.pick = { roomId, start: h, end: null };
   } else {
     const start = Math.min(p.start, h);
@@ -200,7 +368,11 @@ function choose(roomId, h) {
       : { roomId, start, end: last + 1 };
     if (blocked) showError("That range overlaps an existing booking.");
   }
+  state.bookingStarted = true;
+  renderBookingPhase();
+  renderRoomOptions();
   renderTimeline();
+  renderSelectedDates();
   renderSummary();
 }
 
@@ -213,22 +385,31 @@ $("#booking-form").addEventListener("submit", async e => {
   const p = state.pick;
 
   if (!currentUser) { location.href = loginUrl(); return; }
+  if (!state.selectedRoomId) return showError("Choose a room first.");
   if (!p || p.end === null) return showError("Pick a room and a time range first.");
 
   const button = $("#book");
   button.disabled = true;
+  const dates = state.selectedDates.length ? [...state.selectedDates].sort() : [state.date];
+  const clientName = $("#client-name-field").hidden ? "" : $("#client-name").value.trim();
   try {
-    await api.book({
+    await api.bookDates({
       studioId: studio.id,
       roomId: p.roomId,
-      date: state.date,
+      dates,
       start: p.start,
       end: p.end,
       notes: $("#notes").value.trim(),
+      clientName,
     });
     const room = ROOMS.find(r => r.id === p.roomId);
-    toast(`Booked ${room.name}, ${fmtHour(p.start)}–${fmtHour(p.end)}.`);
+    const forClient = clientName ? ` for ${clientName}` : "";
+    toast(`Booked ${dates.length} ${dates.length === 1 ? "session" : "sessions"} in ${room.name}${forClient}.`);
     $("#notes").value = "";
+    $("#client-name").value = "";
+    state.selectedDates = [];
+    state.rangeStart = null;
+    state.rangeEnd = null;
     await refresh();
   } catch (err) {
     if (err.status === 401) { location.href = loginUrl(); return; }
@@ -238,10 +419,54 @@ $("#booking-form").addEventListener("submit", async e => {
 });
 
 /* ============ Date navigation ============ */
-$("#prev").addEventListener("click", () => { state.date = shiftDate(state.date, -1); refresh(); });
-$("#next").addEventListener("click", () => { state.date = shiftDate(state.date, 1); refresh(); });
-$("#today").addEventListener("click", () => { state.date = toISO(new Date()); refresh(); });
-$("#date").addEventListener("change", e => { if (e.target.value) { state.date = e.target.value; refresh(); } });
+function changeCalendarMonth(amount) {
+  state.calendarMonth = new Date(
+    state.calendarMonth.getFullYear(),
+    state.calendarMonth.getMonth() + amount,
+    1
+  );
+  renderCalendar();
+}
+
+function setCalendarOpen(open) {
+  $("#calendar-panel").hidden = !open;
+  $("#calendar-toggle").setAttribute("aria-expanded", String(open));
+}
+
+$("#calendar-toggle").addEventListener("click", () => {
+  setCalendarOpen($("#calendar-panel").hidden);
+});
+$("#prev").addEventListener("click", () => changeCalendarMonth(-1));
+$("#next").addEventListener("click", () => changeCalendarMonth(1));
+$("#close-calendar").addEventListener("click", () => {
+  setCalendarOpen(false);
+  $("#calendar-toggle").focus();
+});
+$("#today").addEventListener("click", () => {
+  const today = toISO(new Date());
+  state.calendarMonth = parseISO(today);
+  state.date = today;
+  state.rangeStart = today;
+  state.rangeEnd = null;
+  state.selectedDates = [today];
+  refresh();
+});
+$("#change-room").addEventListener("click", () => {
+  state.bookingStarted = false;
+  state.pick = null;
+  renderBookingPhase();
+  renderRoomOptions();
+  renderSummary();
+});
+document.addEventListener("click", event => {
+  if (!$("#date-picker").contains(event.target)) setCalendarOpen(false);
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !$("#calendar-panel").hidden) {
+    setCalendarOpen(false);
+    $("#calendar-toggle").focus();
+  }
+});
 
 /* ============ Start ============ */
 async function init() {
@@ -267,9 +492,11 @@ async function init() {
   }
 
   ROOMS = studio.rooms;
+  state.selectedRoomId = ROOMS.some(room => room.id === focusRoom) ? focusRoom : null;
+  state.bookingStarted = Boolean(state.selectedRoomId);
   document.title = `Book a room – ${studio.name}`;
   $("#studio-name").textContent = studio.name;
-  $("#studio-sub").textContent = `${studio.address}, ${studio.city}. Choose a room and the hours you need.`;
+  renderBookingPhase();
   renderWho();
   await refresh();
 }

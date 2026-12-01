@@ -130,8 +130,9 @@ const api = (() => {
       roomName: room.name || "Room",
       city: studio.city,
       address: studio.address,
-      customerName: customer.full_name,
-      customerEmail: customer.email,
+      clientName: booking.client_name || null,
+      customerName: booking.client_name || customer.full_name,
+      customerEmail: booking.client_name ? null : customer.email,
       date: booking.booking_date,
       start: booking.start_hour,
       end: booking.end_hour,
@@ -172,7 +173,7 @@ const api = (() => {
   }
 
   const BOOKING_SELECT = [
-    "id,studio_id,room_id,user_id,booking_date,start_hour,end_hour,hourly_rate,total,notes,status,created_at",
+    "id,studio_id,room_id,user_id,booking_date,start_hour,end_hour,hourly_rate,total,notes,status,client_name,created_at",
     "studio:studios!bookings_studio_id_fkey(name,city,address)",
     "room:rooms!bookings_room_studio_fkey(name)",
     "customer:profiles!bookings_user_id_fkey(full_name,email)",
@@ -403,6 +404,26 @@ const api = (() => {
         throw e;
       }
       return { booking: toBooking(Array.isArray(data) ? data[0] : data) };
+    },
+
+    bookDates: async payload => {
+      const { data, error } = await client().rpc("create_bookings", {
+        p_room_id: payload.roomId,
+        p_dates: payload.dates,
+        p_start_hour: payload.start,
+        p_end_hour: payload.end,
+        p_notes: payload.notes || "",
+        p_client_name: payload.clientName || null,
+      });
+      if (error) {
+        const e = new Error(error.message);
+        e.status = /already taken|overlap|unavailable/i.test(error.message) ? 409 : error.status || 400;
+        throw e;
+      }
+      if (!Array.isArray(data) || data.length !== payload.dates.length) {
+        throw new Error("Booking confirmation was incomplete. Check your bookings before trying again.");
+      }
+      return { bookings: data.map(toBooking) };
     },
 
     cancel: async id => {
