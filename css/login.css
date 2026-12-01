@@ -7,3 +7,5 @@
 }
 .tabs button[aria-selected="true"] { background: var(--pink); border-color: var(--pink); color: #ffffff; }
 .hint { font-size: .8rem; color: var(--ash); margin: .3rem 0 0; }
+.text-button { display: block; margin: .8rem auto 0; border: 0; padding: .2rem; background: transparent; color: var(--pink); cursor: pointer; font: inherit; }
+.text-button:hover { text-decoration: underline; }
