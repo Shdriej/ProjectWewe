@@ -13,7 +13,6 @@
 <body>
   <nav class="nav">
     <a class="brand" href="index.html">Studizz1</a>
-    <a href="index.html">Studio</a>
     <a href="index.html#rooms">Rooms</a>
     <a href="gigs.html">Events</a>
     <span class="authslot" id="auth-slot"></span>
@@ -25,54 +24,90 @@
     <p id="studio-sub"></p>
   </header>
 
-  <main>
+  <main class="room-step">
     <section class="room-select" aria-labelledby="room-select-title">
       <h2 id="room-select-title">Choose a room</h2>
+      <p class="room-select-help" id="room-select-help">Select a room to continue to dates and times.</p>
       <div class="room-options" id="room-options"></div>
+      <div class="selected-room-summary" id="selected-room-summary" hidden>
+        <strong id="selected-room-name"></strong>
+        <p id="selected-room-desc"></p>
+        <p class="room-price" id="selected-room-price"></p>
+        <button type="button" id="change-room">Select another room</button>
+      </div>
     </section>
 
-    <section class="schedule" aria-labelledby="schedule-title">
-      <div class="daybar">
-        <h2 id="schedule-title">Schedule</h2>
-        <div class="daynav">
-          <button type="button" id="prev" aria-label="Previous day">&lsaquo;</button>
-          <input type="date" id="date" aria-label="Date">
-          <button type="button" id="next" aria-label="Next day">&rsaquo;</button>
-          <button type="button" id="today">Today</button>
+    <div class="booking-content" id="booking-content" hidden>
+      <section class="schedule" id="schedule-step" aria-labelledby="schedule-title">
+        <div class="daybar">
+          <h2 id="schedule-title">Schedule</h2>
+          <div class="date-picker" id="date-picker">
+            <button type="button" class="calendar-toggle" id="calendar-toggle" aria-expanded="false" aria-controls="calendar-panel" disabled>
+              Select a room first
+            </button>
+            <div class="calendar-panel" id="calendar-panel" hidden>
+              <div class="daynav">
+                <button type="button" id="prev" aria-label="Previous month">&lsaquo;</button>
+                <h3 id="calendar-month" aria-live="polite"></h3>
+                <button type="button" id="next" aria-label="Next month">&rsaquo;</button>
+                <button type="button" id="today">Today</button>
+              </div>
+              <p class="calendar-help" id="calendar-help" role="status"></p>
+              <div class="calendar-weekdays" aria-hidden="true">
+                <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+              </div>
+              <div class="calendar-grid" id="calendar" role="group" aria-label="Booking date range"></div>
+              <button type="button" class="calendar-done" id="close-calendar">Done</button>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <div class="timeline-wrap">
-        <div class="timeline" id="timeline" role="grid" aria-label="Room availability"></div>
-      </div>
+        <div class="timeline-wrap">
+          <div class="timeline" id="timeline" role="grid" aria-label="Room availability"></div>
+        </div>
 
-      <ul class="legend">
-        <li><span class="swatch free"></span>Free</li>
-        <li><span class="swatch picked"></span>Your selection</li>
-        <li><span class="swatch taken"></span>Booked</li>
-        <li><span class="swatch gig"></span>Live gig</li>
-      </ul>
-    </section>
-
-    <aside class="panel">
-      <form id="booking-form" novalidate>
-        <h2>Your session</h2>
-        <p class="summary" id="summary">Nothing selected yet. Click a start hour on any room, then an end hour.</p>
-
-        <p class="who" id="who"></p>
-
-        <label for="notes">Notes (optional)</label>
-        <textarea id="notes" name="notes" rows="2" maxlength="300" placeholder="Band size, gear you're bringing"></textarea>
-
-        <p class="error" id="error" role="alert"></p>
-        <button type="submit" id="book" class="primary" disabled>Book studio</button>
-      </form>
-
-      <section class="mine">
-        <h2>Bookings and gigs today</h2>
-        <ul id="booking-list"></ul>
+        <ul class="legend">
+          <li><span class="swatch free"></span>Free</li>
+          <li><span class="swatch picked"></span>Your selection</li>
+          <li><span class="swatch taken"></span>Booked</li>
+          <li><span class="swatch gig"></span>Live gig</li>
+        </ul>
       </section>
-    </aside>
+
+      <aside class="panel" id="booking-panel">
+        <form id="booking-form" novalidate>
+          <h2>Your session</h2>
+          <p class="summary" id="summary">Nothing selected yet. Click a start hour on any room, then an end hour.</p>
+
+          <p class="date-help">Choose a start and end date in the calendar. The selected time applies to every date in the range; if one is unavailable, none will be booked.</p>
+          <p class="selected-dates" id="selected-dates" aria-live="polite"></p>
+          <div class="price-breakdown" id="price-breakdown" aria-live="polite">
+            <div><span>Hourly rate</span><strong id="hourly-rate">—</strong></div>
+            <div><span id="daily-rate-label">Daily rate</span><strong id="daily-rate">Choose hours</strong></div>
+            <div class="price-total"><span id="total-rate-label">Total</span><strong id="total-rate">Choose hours</strong></div>
+          </div>
+
+          <p class="who" id="who"></p>
+
+          <div id="client-name-field" hidden>
+            <label for="client-name">Client name (optional)</label>
+            <input id="client-name" name="client_name" type="text" maxlength="80" autocomplete="off" placeholder="Enter the client's name">
+            <small class="field-help">Leave blank to book under your own name.</small>
+          </div>
+
+          <label for="notes">Notes (optional)</label>
+          <textarea id="notes" name="notes" rows="2" maxlength="300" placeholder="Band size, gear you're bringing"></textarea>
+
+          <p class="error" id="error" role="alert"></p>
+          <button type="submit" id="book" class="primary" disabled>Book studio</button>
+        </form>
+
+        <section class="mine">
+          <h2>Bookings and gigs for this day</h2>
+          <ul id="booking-list"></ul>
+        </section>
+      </aside>
+    </div>
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
