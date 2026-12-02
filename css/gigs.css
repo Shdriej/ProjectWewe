@@ -14,3 +14,28 @@ li.gig .price { font-family: var(--display); font-weight: 800; font-size: 1.7rem
   li.gig { grid-template-columns: 1fr auto; }
   li.gig .when { grid-column: 1 / -1; }
 }
+
+li.gig {
+  grid-template-columns: 120px 1fr auto;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 12px 0;
+}
+li.gig .when strong,
+li.gig .what strong,
+li.gig .price {
+  color: var(--black);
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 400;
+}
+li.gig .when span,
+li.gig .what span {
+  color: var(--ash);
+  font-family: var(--mono);
+  font-size: 14px;
+}

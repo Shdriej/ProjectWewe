@@ -8,6 +8,35 @@ function el(tag, className, text) {
   if (text !== undefined) node.textContent = text;
   return node;
 }
+const ROOM_PHOTOS = [
+  {
+    names: ["writingroom", "writing"],
+    images: [
+      "assets/images/rooms/writingroom.jpg",
+      "assets/images/room-1/wide.jpg",
+    ],
+  },
+  {
+    names: ["liveroom", "live"],
+    images: [
+      "assets/images/rooms/liveroom.jpg",
+      "assets/images/room-1/drums.jpg",
+    ],
+  },
+  {
+    names: ["kerwinroom", "kerwin"],
+    images: ["assets/images/rooms/kerwinroom.jpg"],
+  },
+  {
+    names: ["booth", "vocal"],
+    images: ["assets/images/rooms/booth.jpg"],
+  },
+];
+function roomImagesFor(name) {
+  const roomName = String(name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const match = ROOM_PHOTOS.find(room => room.names.some(part => roomName.includes(part)));
+  return match ? match.images : [];
+}
 function toISO(d) {
   const p = n => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;

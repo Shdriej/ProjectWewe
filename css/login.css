@@ -9,3 +9,22 @@
 .hint { font-size: .8rem; color: var(--ash); margin: .3rem 0 0; }
 .text-button { display: block; margin: .8rem auto 0; border: 0; padding: .2rem; background: transparent; color: var(--pink); cursor: pointer; font: inherit; }
 .text-button:hover { text-decoration: underline; }
+
+.login-page .top { text-align: center; }
+.authbox { max-width: 440px; }
+.tabs { gap: 12px; margin-bottom: 24px; }
+.tabs button {
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ash);
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 400;
+}
+.tabs button[aria-selected="true"] {
+  border-bottom: 2px solid var(--black);
+  background: transparent;
+  color: var(--black);
+}
