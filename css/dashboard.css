@@ -25,3 +25,85 @@ table.data select { background: var(--black); border: 2px solid var(--iron); bor
 .dashboard-page #sec-account { max-width: 720px; }
 .dashboard-page #change-password-form h3 { margin-top: 0; }
 .pager { display: flex; align-items: center; gap: .75rem; margin-top: .9rem; font-size: .85rem; color: var(--ash); }
+
+.dashboard-page .top,
+.dashboard-page main { max-width: 1576px; }
+.stackbox,
+.tablewrap,
+.box {
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.formgrid { align-items: start; }
+.formgrid > div { min-width: 0; }
+.tablewrap { width: 100%; }
+table.data {
+  width: 100%;
+  min-width: 900px;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+table.data th,
+table.data td {
+  width: auto;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--hairline);
+  border-radius: 0;
+  text-align: left;
+  vertical-align: middle;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+table.data th {
+  color: var(--ash);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+table.data th:last-child,
+table.data td:last-child {
+  width: 152px;
+}
+table.data tbody tr {
+  height: 60px;
+  transition: background-color .18s ease;
+}
+table.data tbody tr:hover { background: #f5f4f2; }
+table.data td .btn {
+  display: inline-block;
+  width: auto;
+  min-height: 36px;
+  margin: 2px;
+  padding: 8px 10px;
+  vertical-align: middle;
+}
+table.data select {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px;
+  border: 1px solid var(--hairline);
+  border-radius: 0;
+  background: var(--bone);
+  color: var(--black);
+  font-family: var(--mono);
+  font-size: 14px;
+}
+.btn {
+  border: 1px solid var(--hairline);
+  border-radius: 0;
+  background: var(--bone);
+  color: var(--black);
+}
+.btn.danger { color: var(--black); }
+.pager .btn { width: auto; min-height: 36px; margin: 0; }
+
+@media (max-width: 600px) {
+  .formgrid { grid-template-columns: minmax(0, 1fr); }
+}

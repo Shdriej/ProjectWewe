@@ -86,7 +86,7 @@ async function loadMyBookings() {
     return;
   }
   box.append(table(
-    ["Studio", "Room", "Date", "Time", "Total", "Status", ""],
+    ["Studio", "Room", "Date", "Time", "Total", "Status", "Actions"],
     list.map(b => [
       b.studioName, b.roomName, fmtDate(b.date), `${fmtHour(b.start)}–${fmtHour(b.end)}`, `${CURRENCY}${b.total}`,
       el("span", b.status === "cancelled" ? "cancelled" : "", b.status),
@@ -122,7 +122,7 @@ function renderStudios() {
 
     if (s.rooms.length) {
       card.append(table(
-        ["Room", "Description", "Rate", ""],
+        ["Room", "Description", "Rate", "Actions"],
         s.rooms.map(r => {
           const cell = el("span");
           cell.append(btn("Edit", "", () => editRoom(r)), btn("Remove", "danger", () => removeRoom(r)));
@@ -184,7 +184,7 @@ async function loadGigs() {
     return;
   }
   box.append(table(
-    ["Date", "Time", "Title", "Room", "Price", ""],
+    ["Date", "Time", "Title", "Room", "Price", "Actions"],
     list.map(g => [
       fmtDate(g.date), `${fmtHour(g.start)}–${fmtHour(g.end)}`, g.title,
       studios[0]?.rooms.find(r => r.id === g.roomId)?.name || "Studio room", g.price ? `${CURRENCY}${g.price}` : "Free",
@@ -213,7 +213,7 @@ async function loadStudioBookings() {
   }
   box.append(
     table(
-      ["Date", "Time", "Studio / room", "Customer", "Total", "Status", ""],
+      ["Date", "Time", "Studio / room", "Customer", "Total", "Status", "Actions"],
       data.bookings.map(b => [
         fmtDate(b.date), `${fmtHour(b.start)}–${fmtHour(b.end)}`, `${b.studioName} / ${b.roomName}`,
         `${b.customerName || "Deleted user"}${b.customerEmail ? ` (${b.customerEmail})` : ""}`,
@@ -232,7 +232,7 @@ async function loadUsers() {
   box.replaceChildren();
   box.append(
     table(
-      ["Name", "Email", "Role", "Joined", ""],
+      ["Name", "Email", "Role", "Joined", "Actions"],
       data.users.map(u => {
         const self = u.id === currentUser.id;
         const select = el("select");

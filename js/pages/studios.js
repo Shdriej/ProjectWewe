@@ -21,6 +21,14 @@ async function render() {
   roomList.replaceChildren();
   studio.rooms.forEach(room => {
     const card = el("article", "room-card");
+    const imagePath = roomImagesFor(room.name)[0];
+    if (imagePath) {
+      const image = el("img", "room-card-image");
+      image.src = imagePath;
+      image.alt = `${room.name} at Studizz1`;
+      image.loading = "lazy";
+      card.append(image);
+    }
     const link = el("a", "primary linkbtn", "See availability");
     const rate = el("p", "room-rate");
     link.href = `book.html?studio=${encodeURIComponent(studio.id)}&room=${encodeURIComponent(room.id)}`;
