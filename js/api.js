@@ -2,6 +2,14 @@
 
 const api = (() => {
   const CFG = { openHour: 9, closeHour: 23, currency: "₱", maxBookingHours: 8, maxDaysAhead: 90 };
+  const IMAGE_BUCKET = "site-images";
+  const MAX_ROOM_IMAGES = 10;
+  const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+  const IMAGE_EXTENSIONS = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+  };
   let supabaseClient;
 
   function client() {
@@ -30,6 +38,46 @@ const api = (() => {
       throw e;
     }
     return data;
+  }
+
+  function publicImageUrl(path) {
+    return client().storage.from(IMAGE_BUCKET).getPublicUrl(path).data.publicUrl;
+  }
+
+  function validateImage(file) {
+    if (!file) return;
+    if (!IMAGE_EXTENSIONS[file.type]) {
+      throw new Error("Choose a JPG, PNG, or WebP image.");
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      throw new Error("Images must be 5 MB or smaller.");
+    }
+  }
+
+  async function uploadRoomImage(file) {
+    validateImage(file);
+    const path = `rooms/${crypto.randomUUID()}.${IMAGE_EXTENSIONS[file.type]}`;
+    unwrap(await client().storage.from(IMAGE_BUCKET).upload(path, file, {
+      cacheControl: "3600",
+      contentType: file.type,
+      upsert: false,
+    }));
+    return path;
+  }
+
+  async function removeRoomImage(path) {
+    unwrap(await client().storage.from(IMAGE_BUCKET).remove([path]));
+  }
+
+  async function cleanUpFailedImageWrite(path, error) {
+    if (path) {
+      try {
+        await removeRoomImage(path);
+      } catch (cleanupError) {
+        throw new Error(`${error.message} The uploaded image could not be removed: ${cleanupError.message}`);
+      }
+    }
+    throw error;
   }
 
   function requiredText(value, label) {
@@ -74,7 +122,7 @@ const api = (() => {
     return data.user ? profileFor(data.user) : null;
   }
 
-  const STUDIO_SELECT = "id,name,city,address,blurb,tags,owner_id,version,rooms(id,studio_id,name,description,hourly_rate,is_active,created_at)";
+  const STUDIO_SELECT = "id,name,city,address,blurb,tags,owner_id,version,rooms(id,studio_id,name,description,hourly_rate,is_active,created_at,image_paths)";
 
   function toStudio(studio) {
     const rooms = (studio.rooms || [])
@@ -86,6 +134,7 @@ const api = (() => {
         name: room.name,
         desc: room.description,
         rate: Number(room.hourly_rate),
+        images: (room.image_paths || []).map(publicImageUrl),
       }));
     return {
       id: studio.id,
@@ -181,6 +230,7 @@ const api = (() => {
 
   return {
     config: async () => ({ ...CFG }),
+    publicImageUrl,
 
     me: async () => ({ user: await currentProfile() }),
 
@@ -356,32 +406,77 @@ const api = (() => {
 
     createRoom: async (studioId, body) => {
       await requireRole("owner", "admin");
-      const room = unwrap(await client()
-        .from("rooms")
-        .insert({
-          studio_id: studioId,
-          name: requiredText(body.name, "Room name"),
-          description: body.desc || "",
-          hourly_rate: Number(body.rate),
-        })
-        .select("id,studio_id,name,description,hourly_rate")
-        .single());
-      return { room: { id: room.id, studioId: room.studio_id, name: room.name, desc: room.description, rate: Number(room.hourly_rate) } };
+      const imagePath = body.image ? await uploadRoomImage(body.image) : null;
+      try {
+        const room = unwrap(await client()
+          .from("rooms")
+          .insert({
+            studio_id: studioId,
+            name: requiredText(body.name, "Room name"),
+            description: body.desc || "",
+            hourly_rate: Number(body.rate),
+            image_paths: imagePath ? [imagePath] : [],
+          })
+          .select("id,studio_id,name,description,hourly_rate,image_paths")
+          .single());
+        return {
+          room: {
+            id: room.id,
+            studioId: room.studio_id,
+            name: room.name,
+            desc: room.description,
+            rate: Number(room.hourly_rate),
+            images: (room.image_paths || []).map(publicImageUrl),
+          },
+        };
+      } catch (error) {
+        return cleanUpFailedImageWrite(imagePath, error);
+      }
     },
 
     updateRoom: async (id, body) => {
       await requireRole("owner", "admin");
-      const room = unwrap(await client()
-        .from("rooms")
-        .update({
-          name: requiredText(body.name, "Room name"),
-          description: body.desc || "",
-          hourly_rate: Number(body.rate),
-        })
-        .eq("id", id)
-        .select("id,studio_id,name,description,hourly_rate")
-        .single());
-      return { room: { id: room.id, studioId: room.studio_id, name: room.name, desc: room.description, rate: Number(room.hourly_rate) } };
+      let imagePath = null;
+      const updates = {
+        name: requiredText(body.name, "Room name"),
+        description: body.desc || "",
+        hourly_rate: Number(body.rate),
+      };
+
+      if (body.image) {
+        const existing = unwrap(await client()
+          .from("rooms")
+          .select("image_paths")
+          .eq("id", id)
+          .single());
+        const imagePaths = existing.image_paths || [];
+        if (imagePaths.length >= MAX_ROOM_IMAGES) {
+          throw new Error(`A room can have up to ${MAX_ROOM_IMAGES} photos.`);
+        }
+        imagePath = await uploadRoomImage(body.image);
+        updates.image_paths = [...imagePaths, imagePath];
+      }
+
+      try {
+        const room = unwrap(await client()
+          .from("rooms")
+          .update(updates)
+          .eq("id", id)
+          .select("id,studio_id,name,description,hourly_rate,image_paths")
+          .single());
+        return {
+          room: {
+            id: room.id,
+            studioId: room.studio_id,
+            name: room.name,
+            desc: room.description,
+            rate: Number(room.hourly_rate),
+            images: (room.image_paths || []).map(publicImageUrl),
+          },
+        };
+      } catch (error) {
+        return cleanUpFailedImageWrite(imagePath, error);
+      }
     },
 
     deleteRoom: async id => {

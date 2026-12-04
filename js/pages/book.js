@@ -40,13 +40,19 @@ function renderRoomOptions() {
     const button = el("button", selected ? "room-option active" : "room-option");
     button.type = "button";
     button.setAttribute("aria-pressed", selected ? "true" : "false");
-    const imagePath = roomImagesFor(room.name)[0];
+    const imagePath = room.images[0];
     if (imagePath) {
       const image = el("img", "room-option-image");
       image.src = imagePath;
       image.alt = `${room.name} at Studizz1`;
       image.loading = "lazy";
+      image.addEventListener("error", () => {
+        image.remove();
+        button.classList.add("room-option-no-image");
+      }, { once: true });
       button.append(image);
+    } else {
+      button.classList.add("room-option-no-image");
     }
     button.append(
       el("strong", "", room.name),
@@ -101,12 +107,16 @@ function renderBookingPhase() {
       gallery.id = "selected-room-gallery";
       summary.prepend(gallery);
     }
-    const photos = roomImagesFor(selectedRoom.name);
+    const photos = selectedRoom.images;
     gallery.hidden = photos.length === 0;
     gallery.replaceChildren(...photos.map((src, imageIndex) => {
       const image = el("img", "selected-room-photo");
       image.src = src;
       image.alt = `${selectedRoom.name} photo ${imageIndex + 1}`;
+      image.addEventListener("error", () => {
+        image.remove();
+        if (!gallery.children.length) gallery.hidden = true;
+      }, { once: true });
       return image;
     }));
   }

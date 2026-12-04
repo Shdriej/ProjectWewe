@@ -18,12 +18,55 @@
     <span class="authslot" id="auth-slot"></span>
   </nav>
 
-  <header class="top">
-    <h1>Studio dashboard</h1>
-    <p id="page-sub"></p>
+  <header class="top dashboard-header">
+    <div>
+      <p class="eyebrow">YOUR WORKSPACE</p>
+      <h1>Studio dashboard</h1>
+      <p id="page-sub"></p>
+    </div>
+    <div class="dashboard-account" id="dashboard-account" aria-label="Account summary">
+      <span class="account-avatar" id="account-avatar" aria-hidden="true">S</span>
+      <div>
+        <strong id="account-name">Your account</strong>
+        <span id="account-role">Studio member</span>
+      </div>
+    </div>
   </header>
 
   <main class="stack">
+    <section class="dashboard-overview" aria-label="Dashboard overview">
+      <nav class="dashboard-nav" aria-label="Dashboard sections">
+        <a href="#sec-account" class="active">Account</a>
+        <a href="#sec-bookings">My bookings</a>
+        <a href="#sec-studios" data-manager hidden>Studio</a>
+        <a href="#sec-gigs" data-manager hidden>Gigs</a>
+        <a href="#sec-studio-bookings" data-manager hidden>Studio bookings</a>
+        <a href="#sec-users" data-admin hidden>Users</a>
+      </nav>
+      <div class="metric-grid">
+        <article class="metric-card">
+          <span>My bookings</span>
+          <strong id="metric-my-bookings">—</strong>
+          <small>Upcoming and past</small>
+        </article>
+        <article class="metric-card" data-manager hidden>
+          <span>Studio rooms</span>
+          <strong id="metric-rooms">—</strong>
+          <small>Active spaces</small>
+        </article>
+        <article class="metric-card" data-manager hidden>
+          <span>Live gigs</span>
+          <strong id="metric-gigs">—</strong>
+          <small>Scheduled events</small>
+        </article>
+        <article class="metric-card" data-manager hidden>
+          <span>Studio bookings</span>
+          <strong id="metric-studio-bookings">—</strong>
+          <small>All reservations</small>
+        </article>
+      </div>
+    </section>
+
     <section id="sec-account" hidden>
       <h2>Account security</h2>
       <form class="box" id="change-password-form" novalidate>
@@ -74,6 +117,14 @@
             <div><label for="room-name">Room name</label><input id="room-name" type="text" maxlength="60" required></div>
             <div><label for="room-desc">Description</label><input id="room-desc" type="text" maxlength="100"></div>
             <div><label for="room-rate">Hourly rate</label><input id="room-rate" type="number" min="1" step="1" required></div>
+            <div class="wide">
+              <label for="room-image">Add a room photo (optional)</label>
+              <div class="upload-field">
+                <input id="room-image" type="file" accept="image/jpeg,image/png,image/webp">
+                <span>Choose an image</span>
+              </div>
+              <p class="hint">JPG, PNG or WebP · up to 5 MB · add one photo per save</p>
+            </div>
           </div>
           <p class="error" id="room-error" role="alert"></p>
           <div class="rowbtns">
@@ -119,6 +170,18 @@
       <div class="box stackbox" id="user-list"></div>
     </section>
   </main>
+
+  <footer class="site-footer">
+    <div>
+      <a class="footer-brand" href="index.html">Studizz1</a>
+      <p>A neighborhood studio for rehearsals, recordings, and live moments.</p>
+    </div>
+    <nav aria-label="Footer">
+      <a href="index.html#rooms">Rooms</a>
+      <a href="gigs.html">Events</a>
+      <a href="book.html">Bookings</a>
+    </nav>
+  </footer>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
