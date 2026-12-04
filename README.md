@@ -10,6 +10,3 @@ auto minus sa final payment
 picture after see availability before booking
 add dark and light mode -- "gaw"
  
-
-   This grants that account access to the studio dashboard. Do not expose a Supabase secret or `service_role` key in the browser.
-
