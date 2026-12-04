@@ -205,21 +205,6 @@
   margin-bottom: 24px;
 }
 
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-  gap: 12px;
-}
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  border: 1px solid var(--hairline);
-  padding: 12px;
-}
-.card p { margin: 0; }
-.textlink { font-family: var(--mono); font-size: 14px; }
-
 @media (max-width: 900px) {
   .room-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hero { grid-template-columns: 1fr; min-height: 520px; padding-inline: 24px; }

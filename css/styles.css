@@ -90,8 +90,6 @@ h3 { font-size: 20px; }
   text-transform: none;
 }
 
-.nav .brand::before { content: none; }
-
 .nav a[aria-current="page"] { text-decoration: underline; text-underline-offset: 4px; }
 .authslot {
   display: flex;
@@ -186,7 +184,6 @@ main.stack > section + section { margin-top: 144px; }
 label,
 .textlink,
 .room-rate,
-.avail,
 .legend,
 .top p,
 .room-card .primary,
@@ -510,18 +507,14 @@ main.stack > section:nth-child(2) { animation-delay: .08s; }
 .home-main > section:nth-child(3),
 main.stack > section:nth-child(3) { animation-delay: .16s; }
 .room-card,
-.card,
 .room-option {
   animation: item-arrive .42s ease-out both;
 }
 .room-card:nth-child(2),
-.card:nth-child(2),
 .room-option:nth-child(2) { animation-delay: .06s; }
 .room-card:nth-child(3),
-.card:nth-child(3),
 .room-option:nth-child(3) { animation-delay: .12s; }
 .room-card:nth-child(4),
-.card:nth-child(4),
 .room-option:nth-child(4) { animation-delay: .18s; }
 a,
 button,
@@ -533,7 +526,6 @@ select,
     opacity .18s ease, transform .18s ease;
 }
 .room-card,
-.card,
 .room-option {
   transition: color .18s ease, background-color .18s ease, border-color .18s ease,
     opacity .18s ease, transform .22s ease;
@@ -542,8 +534,7 @@ select,
 .btn:hover:not(:disabled),
 .secondary:hover,
 .textlink:hover,
-.room-card:hover,
-.card:hover {
+.room-card:hover {
   transform: translateY(-2px);
 }
 .selected-room-photo {
