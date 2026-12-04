@@ -139,12 +139,15 @@
 .dashboard-page table.data tbody tr { height: 60px; transition: background-color .18s ease; animation: item-arrive .35s ease-out both; }
 .dashboard-page table.data tbody tr:hover { background: #f1f0ed; }
 .dashboard-page table.data td .btn { display: inline-block; width: auto; min-height: 36px; margin: 2px; padding: 8px 10px; }
+.dashboard-page .booking-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.dashboard-page .booking-actions .btn { margin: 0; }
 .dashboard-page table.data select { width: 100%; min-height: 36px; padding: 6px; border: 1px solid var(--hairline); background: var(--bone); color: var(--black); font-family: var(--mono); font-size: 14px; }
 
 .dashboard-page .pager { display: flex; align-items: center; gap: 12px; padding: 12px; color: var(--ash); font-family: var(--mono); font-size: 12px; }
 .dashboard-page .pager .btn { width: auto; min-height: 36px; margin: 0; }
 .dashboard-page .hint { margin-top: 7px; font-family: var(--mono); font-size: 12px; line-height: 1.45; }
 .cancelled { color: #a22b36; }
+.payment-pending { color: #875612; }
 .dashboard-page #studio-list { border: 0; background: transparent; box-shadow: none; padding: 0; }
 .dashboard-page #studio-list .daybar { align-items: flex-start; padding-bottom: 14px; border-bottom: 1px solid var(--hairline); }
 .dashboard-page #gig-list,

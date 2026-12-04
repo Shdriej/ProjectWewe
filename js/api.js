@@ -2,6 +2,7 @@
 
 const api = (() => {
   const CFG = { openHour: 9, closeHour: 23, currency: "₱" };
+  const DEPOSIT_RATE = 0.5;
   const IMAGE_BUCKET = "site-images";
   const MAX_ROOM_IMAGES = 10;
   const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -172,6 +173,24 @@ const api = (() => {
     };
   }
 
+  function toPaymentGroup(payment) {
+    if (!payment) return null;
+    const total = Number(payment.total_amount);
+    const deposit = Number(payment.deposit_amount);
+    const expired = payment.status === "pending_payment"
+      && Date.parse(payment.expires_at) <= Date.now();
+    return {
+      id: payment.id,
+      total,
+      deposit,
+      remaining: Math.round((total - deposit) * 100) / 100,
+      status: expired ? "expired" : payment.status,
+      reference: payment.reference,
+      expiresAt: payment.expires_at,
+      submittedAt: payment.submitted_at,
+    };
+  }
+
   function toBooking(booking) {
     const studio = booking.studio || {};
     const room = booking.room || {};
@@ -195,6 +214,7 @@ const api = (() => {
       notes: booking.notes,
       status: booking.status,
       createdAt: booking.created_at,
+      payment: toPaymentGroup(booking.payment),
     };
   }
 
@@ -219,14 +239,23 @@ const api = (() => {
   }
 
   const BOOKING_SELECT = [
-    "id,studio_id,room_id,user_id,booking_date,start_hour,end_hour,hourly_rate,total,notes,status,client_name,created_at",
+    "id,studio_id,room_id,user_id,booking_date,start_hour,end_hour,hourly_rate,total,notes,status,client_name,payment_group_id,created_at",
     "studio:studios!bookings_studio_id_fkey(name,city,address)",
     "room:rooms!bookings_room_studio_fkey(name)",
     "customer:profiles!bookings_user_id_fkey(full_name,email)",
+    "payment:booking_payment_groups!bookings_payment_group_id_fkey(id,total_amount,deposit_amount,status,reference,expires_at,submitted_at)",
   ].join(",");
 
   return {
-    config: async () => ({ ...CFG }),
+    config: async () => {
+      const payment = window.STUDIZZ1_GCASH || {};
+      return {
+        ...CFG,
+        depositRate: DEPOSIT_RATE,
+        gcashName: payment.name || "",
+        gcashNumber: payment.number || "",
+      };
+    },
     publicImageUrl,
 
     me: async () => ({ user: await currentProfile() }),
@@ -471,9 +500,59 @@ const api = (() => {
         throw e;
       }
       if (!Array.isArray(data) || data.length !== payload.dates.length) {
-        throw new Error("Booking confirmation was incomplete. Check your bookings before trying again.");
+        throw new Error("The booking request could not be completed. Check your bookings before trying again.");
       }
-      return { bookings: data.map(toBooking) };
+      const payment = unwrap(await client()
+        .from("booking_payment_groups")
+        .select("id,total_amount,deposit_amount,status,reference,expires_at,submitted_at")
+        .eq("id", data[0].payment_group_id)
+        .single());
+      return { bookings: data.map(toBooking), payment: toPaymentGroup(payment) };
+    },
+
+    submitBookingPayment: async (id, reference) => {
+      const data = unwrap(await client().rpc("submit_booking_payment", {
+        p_payment_group_id: id,
+        p_reference: requiredText(reference, "GCash reference"),
+      }));
+      const payment = Array.isArray(data) ? data[0] : data;
+      if (!payment) throw new Error("Payment submission did not return a request.");
+      return toPaymentGroup(payment);
+    },
+
+    pendingBookingPayments: async () => {
+      await requireRole("owner", "admin");
+      const rows = unwrap(await client()
+        .from("booking_payment_groups")
+        .select([
+          "id,total_amount,deposit_amount,status,reference,created_at,expires_at,submitted_at",
+          "customer:profiles!booking_payment_groups_user_id_fkey(full_name,email)",
+          "bookings:bookings!bookings_payment_group_id_fkey(booking_date,start_hour,end_hour,room:rooms!bookings_room_studio_fkey(name))",
+        ].join(","))
+        .eq("status", "pending_review")
+        .order("submitted_at", { ascending: true }));
+      return rows.map(payment => ({
+        ...toPaymentGroup(payment),
+        customerName: payment.customer?.full_name || "Deleted user",
+        customerEmail: payment.customer?.email || "",
+        bookings: (payment.bookings || []).map(booking => ({
+          date: booking.booking_date,
+          start: booking.start_hour,
+          end: booking.end_hour,
+          roomName: booking.room?.name || "Room",
+        })),
+      }));
+    },
+
+    reviewBookingPayment: async (id, approve) => {
+      await requireRole("owner", "admin");
+      const data = unwrap(await client().rpc("review_booking_payment", {
+        p_payment_group_id: id,
+        p_approve: Boolean(approve),
+      }));
+      const payment = Array.isArray(data) ? data[0] : data;
+      if (!payment) throw new Error("Payment review did not return a request.");
+      return toPaymentGroup(payment);
     },
 
     cancel: async id => {

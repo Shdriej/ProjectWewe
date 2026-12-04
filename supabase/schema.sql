@@ -32,6 +32,22 @@ create table if not exists public.rooms (
   unique (id, studio_id)
 );
 
+create table if not exists public.booking_payment_groups (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references public.profiles(id) on delete set null,
+  studio_id uuid not null references public.studios(id) on delete restrict,
+  total_amount numeric(14, 2) not null check (total_amount > 0),
+  deposit_amount numeric(14, 2) not null check (deposit_amount > 0 and deposit_amount <= total_amount),
+  status text not null default 'pending_payment'
+    check (status in ('pending_payment', 'pending_review', 'confirmed', 'rejected', 'cancelled')),
+  reference text check (reference is null or char_length(btrim(reference)) between 3 and 100),
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null default (now() + interval '24 hours'),
+  submitted_at timestamptz,
+  reviewed_at timestamptz,
+  reviewed_by uuid references public.profiles(id) on delete set null
+);
+
 alter table public.rooms
   add column if not exists updated_at timestamptz not null default now();
 
@@ -67,7 +83,8 @@ create table if not exists public.bookings (
   total numeric(12, 2) generated always as (hourly_rate * (end_hour - start_hour)) stored,
   notes text not null default '' check (char_length(notes) <= 300),
   client_name text check (client_name is null or char_length(btrim(client_name)) between 1 and 80),
-  status text not null default 'confirmed' check (status in ('confirmed', 'cancelled')),
+  payment_group_id uuid references public.booking_payment_groups(id) on delete set null,
+  status text not null default 'confirmed',
   created_at timestamptz not null default now(),
   cancelled_at timestamptz,
   cancelled_by uuid references public.profiles(id) on delete set null,
@@ -79,6 +96,15 @@ create table if not exists public.bookings (
 alter table public.bookings
   add column if not exists client_name text
   check (client_name is null or char_length(btrim(client_name)) between 1 and 80);
+
+alter table public.bookings
+  add column if not exists payment_group_id uuid
+  references public.booking_payment_groups(id) on delete set null;
+
+alter table public.bookings drop constraint if exists bookings_status_check;
+alter table public.bookings
+  add constraint bookings_status_check
+  check (status in ('pending_payment', 'pending_review', 'confirmed', 'cancelled'));
 
 create table if not exists public.gigs (
   id uuid primary key default gen_random_uuid(),
@@ -100,6 +126,10 @@ create table if not exists public.gigs (
 
 create index if not exists bookings_room_date_idx on public.bookings (room_id, booking_date);
 create index if not exists bookings_user_date_idx on public.bookings (user_id, booking_date desc);
+create index if not exists bookings_payment_group_idx on public.bookings (payment_group_id);
+create index if not exists booking_payment_groups_review_idx
+  on public.booking_payment_groups (status, submitted_at)
+  where status = 'pending_review';
 create index if not exists gigs_room_date_idx on public.gigs (room_id, event_date);
 
 create or replace function public.handle_new_user()
@@ -160,10 +190,31 @@ as $$
   );
 $$;
 
+create or replace function public.booking_holds_slot(p_status text, p_payment_group_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select case
+    when p_status = 'confirmed' then true
+    when p_status not in ('pending_payment', 'pending_review') then false
+    else exists (
+      select 1
+      from public.booking_payment_groups payment
+      where payment.id = p_payment_group_id
+        and payment.status = p_status
+        and (p_status <> 'pending_payment' or payment.expires_at > now())
+    )
+  end;
+$$;
+
 alter table public.profiles enable row level security;
 alter table public.studios enable row level security;
 alter table public.rooms enable row level security;
 alter table public.bookings enable row level security;
+alter table public.booking_payment_groups enable row level security;
 alter table public.gigs enable row level security;
 
 drop policy if exists "Profiles are visible to their user and studio managers" on public.profiles;
@@ -229,9 +280,19 @@ create policy "Customers and managers can view relevant bookings"
     or (select public.user_manages_studio(studio_id))
   );
 
+drop policy if exists "Customers and managers can view relevant payment groups" on public.booking_payment_groups;
+create policy "Customers and managers can view relevant payment groups"
+  on public.booking_payment_groups for select to authenticated
+  using (
+    user_id = (select auth.uid())
+    or (select public.user_manages_studio(studio_id))
+  );
+
 grant usage on schema public to anon, authenticated;
 grant select on public.studios, public.rooms, public.gigs to anon, authenticated;
 grant select on public.bookings, public.profiles to authenticated;
+revoke all on public.booking_payment_groups from anon, authenticated;
+grant select on public.booking_payment_groups to authenticated;
 grant update (full_name) on public.profiles to authenticated;
 grant update (name, city, address, blurb, tags, version) on public.studios to authenticated;
 grant insert (studio_id, name, description, hourly_rate, image_paths) on public.rooms to authenticated;
@@ -268,6 +329,12 @@ begin
   select
     'booking'::text, b.id, b.room_id, b.start_hour, b.end_hour,
     case
+      when b.status = 'pending_payment' and (
+        b.user_id = (select auth.uid()) or public.user_manages_studio(b.studio_id)
+      ) then 'Deposit pending'
+      when b.status = 'pending_review' and (
+        b.user_id = (select auth.uid()) or public.user_manages_studio(b.studio_id)
+      ) then 'Payment under review'
       when public.user_manages_studio(b.studio_id) and b.client_name is not null then b.client_name
       when b.user_id = (select auth.uid()) then 'You'
       else 'Booked'
@@ -277,7 +344,8 @@ begin
     (b.user_id = (select auth.uid()) or public.user_manages_studio(b.studio_id))
       and (b.booking_date > v_now::date or (b.booking_date = v_now::date and b.start_hour > extract(hour from v_now)))
   from public.bookings b
-  where b.studio_id = p_studio_id and b.booking_date = p_date and b.status = 'confirmed'
+  where b.studio_id = p_studio_id and b.booking_date = p_date
+    and public.booking_holds_slot(b.status, b.payment_group_id)
   union all
   select
     'gig'::text, g.id, g.room_id, g.start_hour, g.end_hour, g.title, g.act, g.genre, g.price,
@@ -300,46 +368,11 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
-  v_user_id uuid := auth.uid();
-  v_room public.rooms%rowtype;
-  v_now timestamp := now() at time zone 'Asia/Manila';
   v_booking public.bookings%rowtype;
 begin
-  if v_user_id is null then raise exception 'Log in to continue.'; end if;
-  if p_date < v_now::date then raise exception 'That date has already passed.'; end if;
-  if p_date > v_now::date + 90 then raise exception 'You can book up to 90 days ahead.'; end if;
-  if p_start_hour < 9 or p_end_hour > 23 or p_end_hour <= p_start_hour then
-    raise exception 'Choose a valid time between 09:00 and 23:00.';
-  end if;
-  if p_end_hour - p_start_hour > 8 then raise exception 'Bookings are limited to 8 hours.'; end if;
-  if p_date = v_now::date and p_start_hour <= extract(hour from v_now) then
-    raise exception 'That time has already started.';
-  end if;
-  if char_length(coalesce(p_notes, '')) > 300 then raise exception 'Notes must be 300 characters or fewer.'; end if;
-
-  select * into v_room from public.rooms
-  where id = p_room_id and is_active
-  for update;
-  if not found then raise exception 'Room not found or unavailable.'; end if;
-  if not exists (select 1 from public.studios where id = v_room.studio_id and singleton) then
-    raise exception 'Studio not found.';
-  end if;
-
-  if exists (
-    select 1 from public.bookings b
-    where b.room_id = p_room_id and b.booking_date = p_date and b.status = 'confirmed'
-      and p_start_hour < b.end_hour and b.start_hour < p_end_hour
-  ) or exists (
-    select 1 from public.gigs g
-    where g.room_id = p_room_id and g.event_date = p_date
-      and p_start_hour < g.end_hour and g.start_hour < p_end_hour
-  ) then
-    raise exception 'Part of that time is already taken. Pick another range.';
-  end if;
-
-  insert into public.bookings (studio_id, room_id, user_id, booking_date, start_hour, end_hour, hourly_rate, notes)
-  values (v_room.studio_id, v_room.id, v_user_id, p_date, p_start_hour, p_end_hour, v_room.hourly_rate, coalesce(p_notes, ''))
-  returning * into v_booking;
+  select * into v_booking
+  from public.create_bookings(p_room_id, array[p_date], p_start_hour, p_end_hour, p_notes, null::text)
+  limit 1;
   return v_booking;
 end;
 $$;
@@ -367,6 +400,9 @@ declare
   v_date_count integer;
   v_unavailable text;
   v_client_name text;
+  v_payment_group_id uuid;
+  v_total_amount numeric(14, 2);
+  v_deposit_amount numeric(14, 2);
   v_booking public.bookings%rowtype;
 begin
   if v_user_id is null then raise exception 'Log in to continue.'; end if;
@@ -415,7 +451,8 @@ begin
     from unnest(p_dates) as selected(booking_date)
     where exists (
       select 1 from public.bookings b
-      where b.room_id = p_room_id and b.booking_date = selected.booking_date and b.status = 'confirmed'
+      where b.room_id = p_room_id and b.booking_date = selected.booking_date
+        and public.booking_holds_slot(b.status, b.payment_group_id)
         and p_start_hour < b.end_hour and b.start_hour < p_end_hour
     ) or exists (
       select 1 from public.gigs g
@@ -427,11 +464,24 @@ begin
     raise exception 'These dates are unavailable: %. No bookings were created.', v_unavailable;
   end if;
 
+  v_total_amount := round(v_room.hourly_rate * (p_end_hour - p_start_hour) * v_date_count, 2);
+  v_deposit_amount := round(v_total_amount * 0.5, 2);
+
+  insert into public.booking_payment_groups (user_id, studio_id, total_amount, deposit_amount)
+  values (v_user_id, v_room.studio_id, v_total_amount, v_deposit_amount)
+  returning id into v_payment_group_id;
+
   for v_date in
     select booking_date from unnest(p_dates) as selected(booking_date) order by booking_date
   loop
-    insert into public.bookings (studio_id, room_id, user_id, booking_date, start_hour, end_hour, hourly_rate, notes, client_name)
-    values (v_room.studio_id, v_room.id, v_user_id, v_date, p_start_hour, p_end_hour, v_room.hourly_rate, coalesce(p_notes, ''), v_client_name)
+    insert into public.bookings (
+      studio_id, room_id, user_id, booking_date, start_hour, end_hour, hourly_rate,
+      notes, client_name, payment_group_id, status
+    )
+    values (
+      v_room.studio_id, v_room.id, v_user_id, v_date, p_start_hour, p_end_hour,
+      v_room.hourly_rate, coalesce(p_notes, ''), v_client_name, v_payment_group_id, 'pending_payment'
+    )
     returning * into v_booking;
     return next v_booking;
   end loop;
@@ -446,23 +496,116 @@ set search_path = public, pg_temp
 as $$
 declare
   v_booking public.bookings%rowtype;
+  v_payment public.booking_payment_groups%rowtype;
   v_now timestamp := now() at time zone 'Asia/Manila';
 begin
   if auth.uid() is null then raise exception 'Log in to continue.'; end if;
-  select * into v_booking from public.bookings where id = p_booking_id for update;
+  select * into v_booking from public.bookings where id = p_booking_id;
   if not found then raise exception 'Booking not found.'; end if;
   if v_booking.user_id is distinct from auth.uid() and not public.user_manages_studio(v_booking.studio_id) then
     raise exception 'You cannot cancel this booking.';
   end if;
-  if v_booking.status <> 'confirmed' then raise exception 'That booking is already cancelled.'; end if;
   if v_booking.booking_date < v_now::date
     or (v_booking.booking_date = v_now::date and v_booking.start_hour <= extract(hour from v_now)) then
     raise exception 'Bookings that have already started cannot be cancelled.';
   end if;
 
+  if v_booking.payment_group_id is not null then
+    select * into v_payment
+    from public.booking_payment_groups
+    where id = v_booking.payment_group_id
+    for update;
+
+    if v_payment.status in ('pending_payment', 'pending_review') then
+      update public.booking_payment_groups set status = 'cancelled'
+      where id = v_payment.id;
+      update public.bookings
+      set status = 'cancelled', cancelled_at = now(), cancelled_by = auth.uid()
+      where payment_group_id = v_payment.id
+        and status in ('pending_payment', 'pending_review');
+      return;
+    end if;
+  end if;
+
+  select * into v_booking from public.bookings where id = p_booking_id for update;
+  if v_booking.status <> 'confirmed' then raise exception 'That booking is already cancelled.'; end if;
   update public.bookings
   set status = 'cancelled', cancelled_at = now(), cancelled_by = auth.uid()
   where id = p_booking_id;
+end;
+$$;
+
+create or replace function public.submit_booking_payment(p_payment_group_id uuid, p_reference text)
+returns public.booking_payment_groups
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_payment public.booking_payment_groups%rowtype;
+  v_reference text := btrim(coalesce(p_reference, ''));
+begin
+  if auth.uid() is null then raise exception 'Log in to continue.'; end if;
+  if char_length(v_reference) < 3 or char_length(v_reference) > 100 then
+    raise exception 'Enter a valid GCash reference number.';
+  end if;
+
+  select * into v_payment
+  from public.booking_payment_groups
+  where id = p_payment_group_id
+  for update;
+  if not found then raise exception 'Payment request not found.'; end if;
+  if v_payment.user_id is distinct from auth.uid() then raise exception 'You cannot submit payment for this request.'; end if;
+  if v_payment.status <> 'pending_payment' then raise exception 'This payment request is no longer awaiting payment.'; end if;
+  if v_payment.expires_at <= now() then raise exception 'The 24-hour payment hold has expired. Please create a new booking request.'; end if;
+
+  update public.booking_payment_groups
+  set status = 'pending_review', reference = v_reference, submitted_at = now()
+  where id = v_payment.id
+  returning * into v_payment;
+  update public.bookings
+  set status = 'pending_review'
+  where payment_group_id = v_payment.id and status = 'pending_payment';
+  return v_payment;
+end;
+$$;
+
+create or replace function public.review_booking_payment(p_payment_group_id uuid, p_approve boolean)
+returns public.booking_payment_groups
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_payment public.booking_payment_groups%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Log in to continue.'; end if;
+  if p_approve is null then raise exception 'Choose whether to approve or reject the payment.'; end if;
+
+  select * into v_payment
+  from public.booking_payment_groups
+  where id = p_payment_group_id
+  for update;
+  if not found then raise exception 'Payment request not found.'; end if;
+  if not public.user_manages_studio(v_payment.studio_id) then
+    raise exception 'You do not manage this studio.';
+  end if;
+  if v_payment.status <> 'pending_review' then raise exception 'This payment is no longer awaiting review.'; end if;
+
+  update public.booking_payment_groups
+  set status = case when p_approve then 'confirmed' else 'rejected' end,
+      reviewed_at = now(),
+      reviewed_by = auth.uid()
+  where id = v_payment.id
+  returning * into v_payment;
+
+  update public.bookings
+  set status = case when p_approve then 'confirmed' else 'cancelled' end,
+      cancelled_at = case when p_approve then null else now() end,
+      cancelled_by = case when p_approve then null else auth.uid() end
+  where payment_group_id = v_payment.id and status = 'pending_review';
+
+  return v_payment;
 end;
 $$;
 
@@ -504,7 +647,8 @@ begin
 
   if exists (
     select 1 from public.bookings b
-    where b.room_id = p_room_id and b.booking_date = p_date and b.status = 'confirmed'
+    where b.room_id = p_room_id and b.booking_date = p_date
+      and public.booking_holds_slot(b.status, b.payment_group_id)
       and p_start_hour < b.end_hour and b.start_hour < p_end_hour
   ) or exists (
     select 1 from public.gigs g
@@ -534,8 +678,11 @@ begin
   select * into v_room from public.rooms where id = p_room_id for update;
   if not found then raise exception 'Room not found.'; end if;
   if not public.user_manages_studio(v_room.studio_id) then raise exception 'You do not manage this studio.'; end if;
-  if exists (select 1 from public.bookings where room_id = p_room_id and status = 'confirmed' and booking_date >= v_today)
-    or exists (select 1 from public.gigs where room_id = p_room_id and event_date >= v_today) then
+  if exists (
+    select 1 from public.bookings b
+    where b.room_id = p_room_id and b.booking_date >= v_today
+      and public.booking_holds_slot(b.status, b.payment_group_id)
+  ) or exists (select 1 from public.gigs where room_id = p_room_id and event_date >= v_today) then
     raise exception 'This room has upcoming bookings or events. Cancel them first.';
   end if;
   update public.rooms set is_active = false where id = p_room_id;
@@ -560,9 +707,12 @@ $$;
 revoke all on function public.handle_new_user() from public, anon, authenticated;
 revoke all on function public.user_is_admin() from public, anon;
 revoke all on function public.user_manages_studio(uuid) from public, anon;
+revoke all on function public.booking_holds_slot(text, uuid) from public, anon, authenticated;
 revoke all on function public.create_booking(uuid, date, smallint, smallint, text) from public, anon;
 revoke all on function public.create_bookings(uuid, date[], smallint, smallint, text, text) from public, anon;
 revoke all on function public.cancel_booking(uuid) from public, anon;
+revoke all on function public.submit_booking_payment(uuid, text) from public, anon;
+revoke all on function public.review_booking_payment(uuid, boolean) from public, anon;
 revoke all on function public.create_gig(uuid, text, text, text, numeric, date, smallint, smallint) from public, anon;
 revoke all on function public.deactivate_room(uuid) from public, anon;
 revoke all on function public.admin_set_profile_role(uuid, text) from public, anon;
@@ -573,6 +723,8 @@ grant execute on function public.get_room_schedule(uuid, date) to anon, authenti
 grant execute on function public.create_booking(uuid, date, smallint, smallint, text) to authenticated;
 grant execute on function public.create_bookings(uuid, date[], smallint, smallint, text, text) to authenticated;
 grant execute on function public.cancel_booking(uuid) to authenticated;
+grant execute on function public.submit_booking_payment(uuid, text) to authenticated;
+grant execute on function public.review_booking_payment(uuid, boolean) to authenticated;
 grant execute on function public.create_gig(uuid, text, text, text, numeric, date, smallint, smallint) to authenticated;
 grant execute on function public.deactivate_room(uuid) to authenticated;
 grant execute on function public.admin_set_profile_role(uuid, text) to authenticated;
@@ -610,6 +762,6 @@ where s.id = '20000000-0000-4000-8000-000000000001'
 select table_name
 from information_schema.tables
 where table_schema = 'public'
-  and table_name in ('profiles', 'studios', 'rooms', 'bookings', 'gigs')
+  and table_name in ('profiles', 'studios', 'rooms', 'bookings', 'booking_payment_groups', 'gigs')
 order by table_name;
                                                                                                                                                                                                                                                                                                                                                                      

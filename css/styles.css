@@ -350,6 +350,12 @@ textarea::placeholder { color: var(--ash); }
   padding: 28px;
 }
 
+.payment-dialog {
+  width: min(520px, calc(100vw - 32px));
+  max-height: min(760px, calc(100dvh - 32px));
+  overflow-y: auto;
+}
+
 .confirm-dialog::backdrop {
   background: rgba(0, 0, 0, .42);
   backdrop-filter: blur(5px);
@@ -385,6 +391,70 @@ textarea::placeholder { color: var(--ash); }
   color: var(--ash);
   font-size: 16px;
   line-height: 1.5;
+}
+
+.payment-details {
+  display: grid;
+  gap: 0;
+  margin: 20px 0;
+  border: 1px solid var(--hairline);
+}
+
+.payment-detail {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 13px;
+  border-top: 1px solid var(--hairline);
+}
+
+.payment-detail:first-child {
+  border-top: 0;
+}
+
+.payment-detail dt {
+  color: var(--ash);
+  font-size: 13px;
+}
+
+.payment-detail dd {
+  margin: 0;
+  text-align: right;
+  font-size: 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.payment-deposit {
+  background: rgba(23, 107, 72, .07);
+}
+
+.payment-deposit dd {
+  color: #176b48;
+}
+
+.payment-reference-form {
+  display: grid;
+  gap: 8px;
+}
+
+.payment-reference-form input {
+  min-height: 44px;
+  width: 100%;
+  border: 1px solid var(--hairline);
+  padding: 10px 12px;
+  background: #fbfbfa;
+}
+
+.payment-reference-form input:focus {
+  border-color: var(--black);
+  outline: 2px solid rgba(0, 0, 0, .12);
+  outline-offset: 1px;
+}
+
+.payment-reference-form .error {
+  min-height: 0;
+  margin: 0;
 }
 
 .dialog-actions {
@@ -430,6 +500,16 @@ textarea::placeholder { color: var(--ash); }
 
   .confirm-dialog h2 {
     font-size: 28px;
+  }
+
+  .payment-detail {
+    display: grid;
+    gap: 4px;
+  }
+
+  .payment-detail dd {
+    text-align: left;
+    overflow-wrap: anywhere;
   }
 
   .dialog-actions {

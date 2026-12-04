@@ -14,6 +14,10 @@ function btn(label, cls, onClick) {
   return b;
 }
 
+function money(amount) {
+  return `${CURRENCY}${Number(amount).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+}
+
 function table(headers, rows) {
   const t = el("table", "data");
   const head = el("tr");
@@ -63,16 +67,64 @@ function pager(key, total, reload) {
 
 const canCancel = b => b.status === "confirmed" && !slotStarted(b.date, b.start);
 
+function bookingStatus(b) {
+  if (b.status === "cancelled" && b.payment?.status === "rejected") return "Payment rejected";
+  if (b.payment?.status === "pending_payment") return "Awaiting downpayment";
+  if (b.payment?.status === "pending_review") return "Payment under review";
+  if (b.payment?.status === "expired") return "Payment hold expired";
+  return b.status;
+}
+
 function cancelButton(b) {
   return btn("Cancel", "danger", async () => {
-    if (!confirm("Cancel this booking?")) return;
-    if (await attempt(() => api.cancel(b.id), "Booking cancelled.")) reloadBookings();
+    const pending = b.payment && ["pending_payment", "pending_review", "expired"].includes(b.payment.status);
+    const message = pending
+      ? "Cancel the entire request and release all selected dates? Any refund for a payment already made is handled manually by the studio."
+      : "Cancel this booking?";
+    if (!confirm(message)) return;
+    if (await attempt(() => api.cancel(b.id), pending ? "Booking request cancelled." : "Booking cancelled.")) {
+      try {
+        await reloadBookings();
+      } catch (err) {
+        toast(err.message);
+      }
+    }
   });
+}
+
+function bookingActions(b, seenGroups) {
+  const pending = b.payment && ["pending_payment", "pending_review", "expired"].includes(b.payment.status);
+  if (pending) {
+    if (seenGroups.has(b.payment.id)) return "";
+    seenGroups.add(b.payment.id);
+    const actions = el("div", "booking-actions");
+    if (b.payment.status === "pending_payment") {
+      actions.append(btn("Pay deposit", "", async () => {
+        let submitted;
+        try {
+          submitted = await showGcashPaymentDialog(b.payment);
+        } catch (err) {
+          toast(err.message);
+          return;
+        }
+        if (!submitted) return;
+        toast("Payment reference submitted. The studio will review it.");
+        try {
+          await reloadBookings();
+        } catch (err) {
+          toast(`Payment was submitted, but the dashboard could not refresh: ${err.message}`);
+        }
+      }));
+    }
+    actions.append(cancelButton(b));
+    return actions;
+  }
+  return canCancel(b) ? cancelButton(b) : "";
 }
 
 function reloadBookings() {
   const jobs = [loadMyBookings()];
-  if (isManager()) jobs.push(loadStudioBookings());
+  if (isManager()) jobs.push(loadStudioBookings(), loadPendingPayments());
   return Promise.all(jobs);
 }
 
@@ -86,13 +138,23 @@ async function loadMyBookings() {
     box.append(el("p", "empty", "You haven't booked anything yet."));
     return;
   }
+  const seenGroups = new Set();
+  const summarizedGroups = new Set();
   box.append(table(
-    ["Studio", "Room", "Date", "Time", "Total", "Status", "Actions"],
-    list.map(b => [
-      b.studioName, b.roomName, fmtDate(b.date), `${fmtHour(b.start)}–${fmtHour(b.end)}`, `${CURRENCY}${b.total}`,
-      el("span", b.status === "cancelled" ? "cancelled" : "", b.status),
-      canCancel(b) ? cancelButton(b) : "",
-    ])
+    ["Studio", "Room", "Date", "Time", "Total", "Request deposit / balance due", "Status", "Actions"],
+    list.map(b => {
+      const status = bookingStatus(b);
+      const showPaymentSummary = b.payment && !summarizedGroups.has(b.payment.id);
+      if (showPaymentSummary) {
+        summarizedGroups.add(b.payment.id);
+      }
+      return [
+        b.studioName, b.roomName, fmtDate(b.date), `${fmtHour(b.start)}–${fmtHour(b.end)}`, money(b.total),
+        showPaymentSummary ? `${money(b.payment.deposit)} / ${money(b.payment.remaining)}` : "",
+        el("span", b.status === "cancelled" ? "cancelled" : b.payment?.status?.startsWith("pending") ? "payment-pending" : "", status),
+        bookingActions(b, seenGroups),
+      ];
+    })
   ));
 }
 
@@ -216,18 +278,81 @@ async function loadStudioBookings() {
     box.append(el("p", "empty", "No bookings at the studio yet."));
     return;
   }
+  const seenGroups = new Set();
   box.append(
     table(
       ["Date", "Time", "Studio / room", "Customer", "Total", "Status", "Actions"],
-      data.bookings.map(b => [
-        fmtDate(b.date), `${fmtHour(b.start)}–${fmtHour(b.end)}`, `${b.studioName} / ${b.roomName}`,
-        `${b.customerName || "Deleted user"}${b.customerEmail ? ` (${b.customerEmail})` : ""}`,
-        `${CURRENCY}${b.total}`, el("span", b.status === "cancelled" ? "cancelled" : "", b.status),
-        canCancel(b) ? cancelButton(b) : "",
-      ])
+      data.bookings.map(b => {
+        const status = bookingStatus(b);
+        const pending = b.payment && ["pending_payment", "pending_review", "expired"].includes(b.payment.status);
+        let actions = "";
+        if (pending && !seenGroups.has(b.payment.id)) {
+          seenGroups.add(b.payment.id);
+          actions = cancelButton(b);
+        } else if (!pending && canCancel(b)) {
+          actions = cancelButton(b);
+        }
+        return [
+          fmtDate(b.date), `${fmtHour(b.start)}–${fmtHour(b.end)}`, `${b.studioName} / ${b.roomName}`,
+          `${b.customerName || "Deleted user"}${b.customerEmail ? ` (${b.customerEmail})` : ""}`,
+          money(b.total),
+          el("span", b.status === "cancelled" ? "cancelled" : b.payment?.status?.startsWith("pending") ? "payment-pending" : "", status),
+          actions,
+        ];
+      })
     ),
     pager("bookings", data.total, loadStudioBookings)
   );
+}
+
+/* ============ GCash payment review (owner, admin) ============ */
+async function loadPendingPayments() {
+  const box = $("#payment-review");
+  const payments = await api.pendingBookingPayments();
+  box.replaceChildren();
+  if (!payments.length) {
+    box.append(el("p", "empty", "No GCash payments are waiting for review."));
+    return;
+  }
+  box.append(table(
+    ["Customer", "Requested dates", "Total", "Deposit", "GCash reference", "Actions"],
+    payments.map(payment => {
+      const requestedDates = payment.bookings
+        .map(booking => `${fmtDate(booking.date)} · ${fmtHour(booking.start)}–${fmtHour(booking.end)} · ${booking.roomName}`)
+        .join("; ");
+      const actions = el("div", "booking-actions");
+      actions.append(
+        btn("Verify payment", "", async () => {
+          if (!confirm("Verify this GCash transfer and confirm all dates in this request?")) return;
+          if (await attempt(() => api.reviewBookingPayment(payment.id, true), "Payment verified and booking confirmed.")) {
+            try {
+              await reloadBookings();
+            } catch (err) {
+              toast(err.message);
+            }
+          }
+        }),
+        btn("Reject", "danger", async () => {
+          if (!confirm("Reject this payment reference and release all dates? Handle any refund manually if needed.")) return;
+          if (await attempt(() => api.reviewBookingPayment(payment.id, false), "Payment rejected; held dates released.")) {
+            try {
+              await reloadBookings();
+            } catch (err) {
+              toast(err.message);
+            }
+          }
+        })
+      );
+      return [
+        `${payment.customerName}${payment.customerEmail ? ` (${payment.customerEmail})` : ""}`,
+        requestedDates,
+        money(payment.total),
+        money(payment.deposit),
+        payment.reference,
+        actions,
+      ];
+    })
+  ));
 }
 
 /* ============ Users (admin) ============ */
@@ -375,10 +500,10 @@ async function init() {
 
   if (isManager()) {
     document.querySelectorAll("[data-manager]").forEach(node => { node.hidden = false; });
-    ["#sec-studios", "#sec-gigs", "#sec-studio-bookings"].forEach(s => { $(s).hidden = false; });
+    ["#sec-studios", "#sec-gigs", "#sec-studio-bookings", "#sec-payment-review"].forEach(s => { $(s).hidden = false; });
     fillHourSelects();
     wireForms();
-    jobs.push(load(loadStudios), load(loadGigs), load(loadStudioBookings));
+    jobs.push(load(loadStudios), load(loadGigs), load(loadStudioBookings), load(loadPendingPayments));
   }
   if (currentUser.role === "admin") {
     document.querySelectorAll("[data-admin]").forEach(node => { node.hidden = false; });
