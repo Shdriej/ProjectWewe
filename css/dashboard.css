@@ -93,7 +93,8 @@
   padding: 20px;
 }
 .dashboard-page .box h3 { margin: 0 0 12px; font-family: var(--serif); font-size: 28px; letter-spacing: -.015em; }
-.dashboard-page .stackbox { display: grid; gap: 16px; margin-top: 16px; }
+.dashboard-page .stackbox { display: grid; min-width: 0; gap: 16px; margin-top: 16px; }
+.dashboard-page .stackbox > * { min-width: 0; }
 
 .dashboard-page .formgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; row-gap: 4px; align-items: start; }
 .dashboard-page .formgrid > div { min-width: 0; padding: 4px 0 10px; }
@@ -159,7 +160,8 @@
   .dashboard-page .dashboard-header { align-items: flex-start; flex-direction: column; padding-top: 104px; }
   .dashboard-header h1 { font-size: 44px; }
   .dashboard-account { width: 100%; min-width: 0; }
-  .dashboard-nav a { padding-inline: 12px; }
+  .dashboard-nav { flex-wrap: wrap; overflow: visible; }
+  .dashboard-nav a { padding-inline: 8px; }
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .metric-card { min-height: 128px; padding: 14px; }
   .metric-card strong { font-size: 42px; }
