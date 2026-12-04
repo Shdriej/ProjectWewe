@@ -38,6 +38,7 @@ function slotStarted(date, hour) {
 /* ---------- app-wide state, filled by initApp() ---------- */
 let CURRENCY = "₱";
 let hours = [];          // opening hours, e.g. [9 ... 22]
+let depositRate = 0.5;
 let currentUser = null;  // { id, name, email, role } or null
 
 async function initApp() {
@@ -50,6 +51,7 @@ async function initApp() {
   }
   CURRENCY = cfg.currency;
   hours = Array.from({ length: cfg.closeHour - cfg.openHour }, (_, i) => cfg.openHour + i);
+  depositRate = cfg.depositRate;
   currentUser = me.user;
   renderAuthSlot();
   return cfg;
@@ -121,6 +123,99 @@ function confirmLogout() {
     confirm.addEventListener("click", () => dialog.close("confirm"));
     dialog.showModal();
     cancel.focus();
+  });
+}
+
+async function showGcashPaymentDialog(payment) {
+  const config = await api.config();
+  if (!config.gcashName || !config.gcashNumber) {
+    throw new Error("GCash payment details are not configured.");
+  }
+
+  return new Promise(resolve => {
+    const depositPercent = Math.round(config.depositRate * 100);
+    const dialog = el("dialog", "confirm-dialog payment-dialog");
+    dialog.setAttribute("aria-labelledby", "payment-dialog-title");
+    dialog.setAttribute("aria-describedby", "payment-dialog-description");
+
+    const title = el("h2", "", "Pay your downpayment");
+    title.id = "payment-dialog-title";
+    const description = el(
+      "p",
+      "",
+      `Send the exact ${depositPercent}% deposit to this GCash account. Your dates are held for 24 hours and will be confirmed after the studio verifies your reference.`
+    );
+    description.id = "payment-dialog-description";
+
+    const details = el("dl", "payment-details");
+    const addDetail = (label, value, className = "") => {
+      const row = el("div", `payment-detail ${className}`.trim());
+      row.append(el("dt", "", label), el("dd", "", value));
+      details.append(row);
+    };
+    const money = amount => `${config.currency}${Number(amount).toLocaleString(undefined, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+    addDetail("GCash account", config.gcashName);
+    addDetail("Send to", config.gcashNumber);
+    addDetail("Booking total", money(payment.total));
+    addDetail(`Downpayment · ${depositPercent}%`, money(payment.deposit), "payment-deposit");
+    addDetail("Remaining balance at the studio", money(payment.remaining));
+    addDetail("Hold expires", new Date(payment.expiresAt).toLocaleString());
+
+    const form = el("form", "payment-reference-form");
+    const label = el("label", "", "GCash transaction reference");
+    label.htmlFor = "gcash-reference";
+    const input = el("input");
+    input.id = "gcash-reference";
+    input.name = "reference";
+    input.type = "text";
+    input.minLength = 3;
+    input.maxLength = 100;
+    input.autocomplete = "off";
+    input.required = true;
+    input.setAttribute("aria-describedby", "gcash-reference-help gcash-reference-error");
+    const help = el("small", "field-help", "Enter the reference number shown in your GCash transaction.");
+    help.id = "gcash-reference-help";
+    const error = el("p", "error");
+    error.id = "gcash-reference-error";
+    error.setAttribute("role", "alert");
+
+    const actions = el("div", "dialog-actions");
+    const later = el("button", "dialog-button dialog-cancel", "Pay later");
+    later.type = "button";
+    const submit = el("button", "dialog-button dialog-confirm", "I’ve paid — submit reference");
+    submit.type = "submit";
+    actions.append(later, submit);
+    form.append(label, input, help, error, actions);
+    dialog.append(el("p", "dialog-kicker", `GCASH · ${depositPercent}% DEPOSIT`), title, description, details, form);
+    document.body.append(dialog);
+    dialog.addEventListener("close", () => {
+      const submitted = dialog.returnValue === "submitted";
+      dialog.remove();
+      resolve(submitted);
+    }, { once: true });
+    dialog.addEventListener("cancel", event => {
+      event.preventDefault();
+      dialog.close("later");
+    });
+    later.addEventListener("click", () => dialog.close("later"));
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      error.textContent = "";
+      submit.disabled = true;
+      try {
+        await api.submitBookingPayment(payment.id, input.value);
+        dialog.close("submitted");
+      } catch (err) {
+        error.textContent = err.message;
+        submit.disabled = false;
+        input.focus();
+      }
+    });
+    dialog.showModal();
+    input.focus();
   });
 }
 

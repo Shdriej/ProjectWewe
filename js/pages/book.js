@@ -200,18 +200,28 @@ function renderSummary() {
   const dates = state.selectedDates.length ? state.selectedDates : [state.date];
   const selectedRoom = ROOMS.find(room => room.id === state.selectedRoomId);
   const duration = p && p.end !== null ? p.end - p.start : null;
+  const depositPercent = Math.round(depositRate * 100);
+  $("#deposit-label").textContent = `Required downpayment · ${depositPercent}%`;
+  $("#deposit-note").textContent = `A ${depositPercent}% GCash downpayment is required. Dates are held for 24 hours; the studio confirms your booking after verifying the payment reference. The remaining balance is due at the studio.`;
   $("#hourly-rate").textContent = selectedRoom ? `${formatMoney(selectedRoom.rate)} / hour` : "—";
   if (selectedRoom && duration) {
     const dailyRate = selectedRoom.rate * duration;
+    const totalCents = Math.round(dailyRate * dates.length * 100);
+    const total = totalCents / 100;
+    const deposit = Math.round(totalCents * depositRate) / 100;
     $("#daily-rate-label").textContent = `Daily rate · ${duration} hr${duration === 1 ? "" : "s"}`;
     $("#daily-rate").textContent = `${formatMoney(dailyRate)} / date`;
     $("#total-rate-label").textContent = `Total · ${dates.length} date${dates.length === 1 ? "" : "s"}`;
-    $("#total-rate").textContent = formatMoney(dailyRate * dates.length);
+    $("#total-rate").textContent = formatMoney(total);
+    $("#deposit-rate").textContent = formatMoney(deposit);
+    $("#remaining-rate").textContent = formatMoney(total - deposit);
   } else {
     $("#daily-rate-label").textContent = "Daily rate";
     $("#daily-rate").textContent = selectedRoom ? "Choose hours" : "—";
     $("#total-rate-label").textContent = "Total";
     $("#total-rate").textContent = selectedRoom ? "Choose hours and dates" : "—";
+    $("#deposit-rate").textContent = selectedRoom ? "Choose hours and dates" : "—";
+    $("#remaining-rate").textContent = selectedRoom ? "Choose hours and dates" : "—";
   }
   box.classList.remove("ready");
   btn.textContent = currentUser ? "Book studio" : "Log in to book";
@@ -352,9 +362,14 @@ function renderList() {
         const cancel = el("button", "", "Cancel");
         cancel.type = "button";
         cancel.addEventListener("click", async () => {
+          const pending = ["Deposit pending", "Payment under review"].includes(b.label);
+          const message = pending
+            ? "Cancel the entire request and release all selected dates? Any refund for a payment already made is handled manually by the studio."
+            : "Cancel this booking?";
+          if (!confirm(message)) return;
           try {
             await api.cancel(b.id);
-            toast("Booking cancelled.");
+            toast(pending ? "Booking request cancelled." : "Booking cancelled.");
           } catch (err) {
             showError(err.message);
           }
@@ -427,7 +442,7 @@ $("#booking-form").addEventListener("submit", async e => {
   const dates = state.selectedDates.length ? [...state.selectedDates].sort() : [state.date];
   const clientName = $("#client-name-field").hidden ? "" : $("#client-name").value.trim();
   try {
-    await api.bookDates({
+    const result = await api.bookDates({
       studioId: studio.id,
       roomId: p.roomId,
       dates,
@@ -438,13 +453,17 @@ $("#booking-form").addEventListener("submit", async e => {
     });
     const room = ROOMS.find(r => r.id === p.roomId);
     const forClient = clientName ? ` for ${clientName}` : "";
-    toast(`Booked ${dates.length} ${dates.length === 1 ? "session" : "sessions"} in ${room.name}${forClient}.`);
-    $("#notes").value = "";
-    $("#client-name").value = "";
+    state.pick = null;
     state.selectedDates = [];
     state.rangeStart = null;
     state.rangeEnd = null;
+    $("#notes").value = "";
+    $("#client-name").value = "";
     await refresh();
+    const submitted = await showGcashPaymentDialog(result.payment);
+    toast(submitted
+      ? `Payment reference submitted for ${room.name}${forClient}. The studio will review it.`
+      : `Your dates are held for 24 hours. Finish payment from your dashboard.`);
   } catch (err) {
     if (err.status === 401) { location.href = loginUrl(); return; }
     await refresh();

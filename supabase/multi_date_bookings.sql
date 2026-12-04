@@ -4,6 +4,16 @@ alter table public.bookings
   add column if not exists client_name text
   check (client_name is null or char_length(btrim(client_name)) between 1 and 80);
 
+-- Legacy booking migration. Apply booking_downpayments.sql after this file.
+
+do $$
+begin
+  if to_regclass('public.booking_payment_groups') is not null then
+    raise exception 'This legacy migration must run before booking_downpayments.sql.';
+  end if;
+end;
+$$;
+
 create or replace function public.get_room_schedule(p_studio_id uuid, p_date date)
 returns table (
   kind text,

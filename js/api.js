@@ -1,7 +1,8 @@
 "use strict";
 
 const api = (() => {
-  const CFG = { openHour: 9, closeHour: 23, currency: "₱", maxBookingHours: 8, maxDaysAhead: 90 };
+  const CFG = { openHour: 9, closeHour: 23, currency: "₱" };
+  const DEPOSIT_RATE = 0.5;
   const IMAGE_BUCKET = "site-images";
   const MAX_ROOM_IMAGES = 10;
   const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -18,6 +19,7 @@ const api = (() => {
     if (!window.supabase || typeof window.supabase.createClient !== "function") {
       throw new Error("Supabase could not load. Check your internet connection and reload.");
     }
+
     if (!config || !config.url || !config.publishableKey
       || config.url.includes("PASTE_") || config.publishableKey.includes("PASTE_")) {
       throw new Error("Add your Supabase project URL and publishable key in js/supabase-config.js.");
@@ -124,18 +126,22 @@ const api = (() => {
 
   const STUDIO_SELECT = "id,name,city,address,blurb,tags,owner_id,version,rooms(id,studio_id,name,description,hourly_rate,is_active,created_at,image_paths)";
 
+  function toRoom(room) {
+    return {
+      id: room.id,
+      studioId: room.studio_id,
+      name: room.name,
+      desc: room.description,
+      rate: Number(room.hourly_rate),
+      images: (room.image_paths || []).map(publicImageUrl),
+    };
+  }
+
   function toStudio(studio) {
     const rooms = (studio.rooms || [])
       .filter(room => room.is_active)
       .sort((a, b) => a.created_at.localeCompare(b.created_at))
-      .map(room => ({
-        id: room.id,
-        studioId: room.studio_id,
-        name: room.name,
-        desc: room.description,
-        rate: Number(room.hourly_rate),
-        images: (room.image_paths || []).map(publicImageUrl),
-      }));
+      .map(toRoom);
     return {
       id: studio.id,
       name: studio.name,
@@ -150,7 +156,7 @@ const api = (() => {
     };
   }
 
-  function toGig(gig, studioName = "Studizz1") {
+  function toGig(gig) {
     return {
       id: gig.id,
       title: gig.title,
@@ -158,12 +164,30 @@ const api = (() => {
       genre: gig.genre,
       price: Number(gig.price),
       city: gig.studio?.city || "Davao City",
-      venue: gig.studio?.name || studioName,
+      venue: gig.studio?.name || "Studizz1",
       studioId: gig.studio_id,
       roomId: gig.room_id,
       date: gig.event_date,
       start: gig.start_hour,
       end: gig.end_hour,
+    };
+  }
+
+  function toPaymentGroup(payment) {
+    if (!payment) return null;
+    const total = Number(payment.total_amount);
+    const deposit = Number(payment.deposit_amount);
+    const expired = payment.status === "pending_payment"
+      && Date.parse(payment.expires_at) <= Date.now();
+    return {
+      id: payment.id,
+      total,
+      deposit,
+      remaining: Math.round((total - deposit) * 100) / 100,
+      status: expired ? "expired" : payment.status,
+      reference: payment.reference,
+      expiresAt: payment.expires_at,
+      submittedAt: payment.submitted_at,
     };
   }
 
@@ -190,15 +214,8 @@ const api = (() => {
       notes: booking.notes,
       status: booking.status,
       createdAt: booking.created_at,
+      payment: toPaymentGroup(booking.payment),
     };
-  }
-
-  async function featuredStudio() {
-    return unwrap(await client()
-      .from("studios")
-      .select(STUDIO_SELECT)
-      .eq("singleton", true)
-      .single());
   }
 
   async function requireRole(...roles) {
@@ -222,14 +239,23 @@ const api = (() => {
   }
 
   const BOOKING_SELECT = [
-    "id,studio_id,room_id,user_id,booking_date,start_hour,end_hour,hourly_rate,total,notes,status,client_name,created_at",
+    "id,studio_id,room_id,user_id,booking_date,start_hour,end_hour,hourly_rate,total,notes,status,client_name,payment_group_id,created_at",
     "studio:studios!bookings_studio_id_fkey(name,city,address)",
     "room:rooms!bookings_room_studio_fkey(name)",
     "customer:profiles!bookings_user_id_fkey(full_name,email)",
+    "payment:booking_payment_groups!bookings_payment_group_id_fkey(id,total_amount,deposit_amount,status,reference,expires_at,submitted_at)",
   ].join(",");
 
   return {
-    config: async () => ({ ...CFG }),
+    config: async () => {
+      const payment = window.STUDIZZ1_GCASH || {};
+      return {
+        ...CFG,
+        depositRate: DEPOSIT_RATE,
+        gcashName: payment.name || "",
+        gcashNumber: payment.number || "",
+      };
+    },
     publicImageUrl,
 
     me: async () => ({ user: await currentProfile() }),
@@ -372,10 +398,6 @@ const api = (() => {
       return studio ? [toStudio(studio)] : [];
     },
 
-    createStudio: async () => {
-      throw new Error("This site is configured for one studio. Edit the existing studio profile instead.");
-    },
-
     updateStudio: async (id, body) => {
       await requireRole("owner", "admin");
       const data = unwrap(await client()
@@ -400,10 +422,6 @@ const api = (() => {
       return { studio: toStudio(data) };
     },
 
-    deleteStudio: async () => {
-      throw new Error("The featured studio cannot be deleted.");
-    },
-
     createRoom: async (studioId, body) => {
       await requireRole("owner", "admin");
       const imagePath = body.image ? await uploadRoomImage(body.image) : null;
@@ -419,16 +437,7 @@ const api = (() => {
           })
           .select("id,studio_id,name,description,hourly_rate,image_paths")
           .single());
-        return {
-          room: {
-            id: room.id,
-            studioId: room.studio_id,
-            name: room.name,
-            desc: room.description,
-            rate: Number(room.hourly_rate),
-            images: (room.image_paths || []).map(publicImageUrl),
-          },
-        };
+        return { room: toRoom(room) };
       } catch (error) {
         return cleanUpFailedImageWrite(imagePath, error);
       }
@@ -464,16 +473,7 @@ const api = (() => {
           .eq("id", id)
           .select("id,studio_id,name,description,hourly_rate,image_paths")
           .single());
-        return {
-          room: {
-            id: room.id,
-            studioId: room.studio_id,
-            name: room.name,
-            desc: room.description,
-            rate: Number(room.hourly_rate),
-            images: (room.image_paths || []).map(publicImageUrl),
-          },
-        };
+        return { room: toRoom(room) };
       } catch (error) {
         return cleanUpFailedImageWrite(imagePath, error);
       }
@@ -483,22 +483,6 @@ const api = (() => {
       await requireRole("owner", "admin");
       unwrap(await client().rpc("deactivate_room", { p_room_id: id }));
       return { ok: true };
-    },
-
-    book: async payload => {
-      const { data, error } = await client().rpc("create_booking", {
-        p_room_id: payload.roomId,
-        p_date: payload.date,
-        p_start_hour: payload.start,
-        p_end_hour: payload.end,
-        p_notes: payload.notes || "",
-      });
-      if (error) {
-        const e = new Error(error.message);
-        e.status = /already taken|overlap/i.test(error.message) ? 409 : error.status || 400;
-        throw e;
-      }
-      return { booking: toBooking(Array.isArray(data) ? data[0] : data) };
     },
 
     bookDates: async payload => {
@@ -516,9 +500,59 @@ const api = (() => {
         throw e;
       }
       if (!Array.isArray(data) || data.length !== payload.dates.length) {
-        throw new Error("Booking confirmation was incomplete. Check your bookings before trying again.");
+        throw new Error("The booking request could not be completed. Check your bookings before trying again.");
       }
-      return { bookings: data.map(toBooking) };
+      const payment = unwrap(await client()
+        .from("booking_payment_groups")
+        .select("id,total_amount,deposit_amount,status,reference,expires_at,submitted_at")
+        .eq("id", data[0].payment_group_id)
+        .single());
+      return { bookings: data.map(toBooking), payment: toPaymentGroup(payment) };
+    },
+
+    submitBookingPayment: async (id, reference) => {
+      const data = unwrap(await client().rpc("submit_booking_payment", {
+        p_payment_group_id: id,
+        p_reference: requiredText(reference, "GCash reference"),
+      }));
+      const payment = Array.isArray(data) ? data[0] : data;
+      if (!payment) throw new Error("Payment submission did not return a request.");
+      return toPaymentGroup(payment);
+    },
+
+    pendingBookingPayments: async () => {
+      await requireRole("owner", "admin");
+      const rows = unwrap(await client()
+        .from("booking_payment_groups")
+        .select([
+          "id,total_amount,deposit_amount,status,reference,created_at,expires_at,submitted_at",
+          "customer:profiles!booking_payment_groups_user_id_fkey(full_name,email)",
+          "bookings:bookings!bookings_payment_group_id_fkey(booking_date,start_hour,end_hour,room:rooms!bookings_room_studio_fkey(name))",
+        ].join(","))
+        .eq("status", "pending_review")
+        .order("submitted_at", { ascending: true }));
+      return rows.map(payment => ({
+        ...toPaymentGroup(payment),
+        customerName: payment.customer?.full_name || "Deleted user",
+        customerEmail: payment.customer?.email || "",
+        bookings: (payment.bookings || []).map(booking => ({
+          date: booking.booking_date,
+          start: booking.start_hour,
+          end: booking.end_hour,
+          roomName: booking.room?.name || "Room",
+        })),
+      }));
+    },
+
+    reviewBookingPayment: async (id, approve) => {
+      await requireRole("owner", "admin");
+      const data = unwrap(await client().rpc("review_booking_payment", {
+        p_payment_group_id: id,
+        p_approve: Boolean(approve),
+      }));
+      const payment = Array.isArray(data) ? data[0] : data;
+      if (!payment) throw new Error("Payment review did not return a request.");
+      return toPaymentGroup(payment);
     },
 
     cancel: async id => {
@@ -563,7 +597,7 @@ const api = (() => {
         .order("start_hour", { ascending: true })
         .limit(Number(limit) || 200);
       if (error) unwrap({ error });
-      return data.map(gig => toGig(gig));
+      return data.map(toGig);
     },
 
     manageGigs: async () => {
@@ -575,7 +609,7 @@ const api = (() => {
         .order("start_hour", { ascending: false })
         .limit(100);
       if (error) unwrap({ error });
-      return data.map(gig => toGig(gig));
+      return data.map(toGig);
     },
 
     createGig: async body => {

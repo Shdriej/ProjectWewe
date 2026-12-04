@@ -93,7 +93,8 @@
   padding: 20px;
 }
 .dashboard-page .box h3 { margin: 0 0 12px; font-family: var(--serif); font-size: 28px; letter-spacing: -.015em; }
-.dashboard-page .stackbox { display: grid; gap: 16px; margin-top: 16px; }
+.dashboard-page .stackbox { display: grid; min-width: 0; gap: 16px; margin-top: 16px; }
+.dashboard-page .stackbox > * { min-width: 0; }
 
 .dashboard-page .formgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; row-gap: 4px; align-items: start; }
 .dashboard-page .formgrid > div { min-width: 0; padding: 4px 0 10px; }
@@ -138,12 +139,15 @@
 .dashboard-page table.data tbody tr { height: 60px; transition: background-color .18s ease; animation: item-arrive .35s ease-out both; }
 .dashboard-page table.data tbody tr:hover { background: #f1f0ed; }
 .dashboard-page table.data td .btn { display: inline-block; width: auto; min-height: 36px; margin: 2px; padding: 8px 10px; }
+.dashboard-page .booking-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.dashboard-page .booking-actions .btn { margin: 0; }
 .dashboard-page table.data select { width: 100%; min-height: 36px; padding: 6px; border: 1px solid var(--hairline); background: var(--bone); color: var(--black); font-family: var(--mono); font-size: 14px; }
 
 .dashboard-page .pager { display: flex; align-items: center; gap: 12px; padding: 12px; color: var(--ash); font-family: var(--mono); font-size: 12px; }
 .dashboard-page .pager .btn { width: auto; min-height: 36px; margin: 0; }
 .dashboard-page .hint { margin-top: 7px; font-family: var(--mono); font-size: 12px; line-height: 1.45; }
 .cancelled { color: #a22b36; }
+.payment-pending { color: #875612; }
 .dashboard-page #studio-list { border: 0; background: transparent; box-shadow: none; padding: 0; }
 .dashboard-page #studio-list .daybar { align-items: flex-start; padding-bottom: 14px; border-bottom: 1px solid var(--hairline); }
 .dashboard-page #gig-list,
@@ -159,7 +163,8 @@
   .dashboard-page .dashboard-header { align-items: flex-start; flex-direction: column; padding-top: 104px; }
   .dashboard-header h1 { font-size: 44px; }
   .dashboard-account { width: 100%; min-width: 0; }
-  .dashboard-nav a { padding-inline: 12px; }
+  .dashboard-nav { flex-wrap: wrap; overflow: visible; }
+  .dashboard-nav a { padding-inline: 8px; }
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .metric-card { min-height: 128px; padding: 14px; }
   .metric-card strong { font-size: 42px; }

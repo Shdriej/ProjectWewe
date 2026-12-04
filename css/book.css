@@ -155,6 +155,8 @@ body.book-page main.room-step { grid-template-columns: minmax(0, 1fr); justify-i
 .price-breakdown span { color: var(--ash); }
 .price-breakdown strong { text-align: right; font-variant-numeric: tabular-nums; }
 .price-breakdown .price-total { padding-top: 8px; border-top: 1px solid var(--hairline); }
+.price-breakdown .price-deposit strong { color: #176b48; }
+.price-breakdown .price-balance { padding-top: 8px; border-top: 1px solid var(--hairline); }
 
 .panel input,
 .panel textarea,
