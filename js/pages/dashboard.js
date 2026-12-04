@@ -80,6 +80,7 @@ function reloadBookings() {
 async function loadMyBookings() {
   const box = $("#my-bookings");
   const list = await api.myBookings();
+  $("#metric-my-bookings").textContent = list.length;
   box.replaceChildren();
   if (!list.length) {
     box.append(el("p", "empty", "You haven't booked anything yet."));
@@ -98,6 +99,7 @@ async function loadMyBookings() {
 /* ============ Studios and rooms ============ */
 async function loadStudios() {
   studios = await api.managedStudios();
+  $("#metric-rooms").textContent = studios.reduce((count, studio) => count + (studio.rooms?.length || 0), 0);
   renderStudios();
   fillStudioSelects();
   if (studios[0]) editStudio(studios[0], false);
@@ -158,6 +160,7 @@ function editRoom(r) {
   $("#room-name").value = r.name;
   $("#room-desc").value = r.desc || "";
   $("#room-rate").value = r.rate;
+  $("#room-image").value = "";
   $("#room-form").scrollIntoView();
 }
 
@@ -178,6 +181,7 @@ async function loadGigs() {
   const box = $("#gig-list");
   if (!studios.length) studios = await api.managedStudios();
   const list = await api.manageGigs();
+  $("#metric-gigs").textContent = list.length;
   box.replaceChildren();
   if (!list.length) {
     box.append(el("p", "empty", "No gigs yet."));
@@ -206,6 +210,7 @@ function syncGigWhere() {
 async function loadStudioBookings() {
   const box = $("#studio-bookings");
   const data = await api.studioBookings({ page: paging.bookings, limit: PAGE_SIZE });
+  $("#metric-studio-bookings").textContent = data.total;
   box.replaceChildren();
   if (!data.total) {
     box.append(el("p", "empty", "No bookings at the studio yet."));
@@ -277,7 +282,12 @@ function wireForms() {
   $("#room-form").addEventListener("submit", async e => {
     e.preventDefault();
     const id = $("#room-id").value;
-    const body = { name: $("#room-name").value, desc: $("#room-desc").value, rate: $("#room-rate").value };
+    const body = {
+      name: $("#room-name").value,
+      desc: $("#room-desc").value,
+      rate: $("#room-rate").value,
+      image: $("#room-image").files[0] || null,
+    };
     const studioId = studios[0]?.id;
     if (!id && !studioId) { $("#room-error").textContent = "Add a studio first."; return; }
     const ok = await attempt(() => (id ? api.updateRoom(id, body) : api.createRoom(studioId, body)), id ? "Room updated." : "Room added.", $("#room-error"));
@@ -357,19 +367,32 @@ async function init() {
   }
   $("#sec-account").hidden = false;
   $("#page-sub").textContent = `Signed in as ${currentUser.name} (${currentUser.role}).`;
+  $("#account-name").textContent = currentUser.name;
+  $("#account-role").textContent = `${currentUser.role} account`;
+  $("#account-avatar").textContent = currentUser.name.trim().charAt(0).toUpperCase() || "S";
   $("#sec-bookings").hidden = false;
   const jobs = [load(loadMyBookings)];
 
   if (isManager()) {
+    document.querySelectorAll("[data-manager]").forEach(node => { node.hidden = false; });
     ["#sec-studios", "#sec-gigs", "#sec-studio-bookings"].forEach(s => { $(s).hidden = false; });
     fillHourSelects();
     wireForms();
     jobs.push(load(loadStudios), load(loadGigs), load(loadStudioBookings));
   }
   if (currentUser.role === "admin") {
+    document.querySelectorAll("[data-admin]").forEach(node => { node.hidden = false; });
     $("#sec-users").hidden = false;
     jobs.push(load(loadUsers));
   }
+
+  document.querySelectorAll(".dashboard-nav a").forEach(link => {
+    link.addEventListener("click", () => {
+      document.querySelectorAll(".dashboard-nav a").forEach(item => item.classList.remove("active"));
+      link.classList.add("active");
+    });
+  });
+
   await Promise.all(jobs);
 }
 

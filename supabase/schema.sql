@@ -27,8 +27,33 @@ create table if not exists public.rooms (
   hourly_rate numeric(10, 2) not null check (hourly_rate > 0),
   is_active boolean not null default true,
   created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  image_paths text[] not null default '{}' check (cardinality(image_paths) <= 10),
   unique (id, studio_id)
 );
+
+alter table public.rooms
+  add column if not exists updated_at timestamptz not null default now();
+
+alter table public.rooms
+  add column if not exists image_paths text[] not null default '{}'
+  check (cardinality(image_paths) <= 10);
+
+create or replace function public.set_room_updated_at()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists rooms_set_updated_at on public.rooms;
+create trigger rooms_set_updated_at
+  before update on public.rooms
+  for each row execute function public.set_room_updated_at();
 
 create table if not exists public.bookings (
   id uuid primary key default gen_random_uuid(),
@@ -209,8 +234,8 @@ grant select on public.studios, public.rooms, public.gigs to anon, authenticated
 grant select on public.bookings, public.profiles to authenticated;
 grant update (full_name) on public.profiles to authenticated;
 grant update (name, city, address, blurb, tags, version) on public.studios to authenticated;
-grant insert (studio_id, name, description, hourly_rate) on public.rooms to authenticated;
-grant update (name, description, hourly_rate, is_active) on public.rooms to authenticated;
+grant insert (studio_id, name, description, hourly_rate, image_paths) on public.rooms to authenticated;
+grant update (name, description, hourly_rate, is_active, image_paths) on public.rooms to authenticated;
 grant delete on public.gigs to authenticated;
 
 create or replace function public.get_room_schedule(p_studio_id uuid, p_date date)

@@ -21,15 +21,21 @@ async function render() {
   roomList.replaceChildren();
   studio.rooms.forEach(room => {
     const card = el("article", "room-card");
-    const imagePath = roomImagesFor(room.name)[0];
+    const imagePath = room.images[0];
     if (imagePath) {
       const image = el("img", "room-card-image");
       image.src = imagePath;
       image.alt = `${room.name} at Studizz1`;
       image.loading = "lazy";
+      image.addEventListener("error", () => {
+        image.remove();
+        card.classList.add("room-card-no-image");
+      }, { once: true });
       card.append(image);
+    } else {
+      card.classList.add("room-card-no-image");
     }
-    const link = el("a", "primary linkbtn", "See availability");
+    const link = el("a", "primary", "See availability");
     const rate = el("p", "room-rate");
     link.href = `book.html?studio=${encodeURIComponent(studio.id)}&room=${encodeURIComponent(room.id)}`;
     rate.append(`${CURRENCY}${room.rate} `, el("span", "/ hour"));

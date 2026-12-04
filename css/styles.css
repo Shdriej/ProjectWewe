@@ -1,7 +1,6 @@
 :root {
   --bone: #fefdfc;
   --black: #000000;
-  --graphite: #1a1a1a;
   --night-rule: #191919;
   --ash: #5b5b5b;
   --hairline: #e5e4e3;
@@ -9,18 +8,6 @@
   --gutter: 12px;
   --mono: "IBM Plex Mono", "Courier New", monospace;
   --serif: "EB Garamond", Georgia, serif;
-  --sky-blue: #000000;
-  --cloudy-white: #fefdfc;
-  --amber-red: #000000;
-  --coal: #fefdfc;
-  --iron: #e5e4e3;
-  --pink: #000000;
-  --blood: #000000;
-  --tape: #000000;
-  --gold-ink: #000000;
-  --display: var(--mono);
-  --marker: var(--mono);
-  --body: var(--serif);
 }
 
 * { box-sizing: border-box; }
@@ -32,7 +19,7 @@ body {
   margin: 0;
   background: var(--bone);
   color: var(--black);
-  font-family: var(--body);
+  font-family: var(--serif);
   font-size: 20px;
   line-height: 1.32;
   -webkit-font-smoothing: antialiased;
@@ -58,13 +45,16 @@ h3 { font-size: 20px; }
   top: 0;
   left: 0;
   right: 0;
-  min-height: 64px;
+  min-height: 68px;
   display: flex;
   align-items: center;
   gap: 12px 24px;
-  padding: 12px;
-  mix-blend-mode: difference;
-  color: var(--bone);
+  padding: 12px 24px;
+  background: rgba(254, 253, 252, .94);
+  border-bottom: 1px solid var(--hairline);
+  color: var(--black);
+  mix-blend-mode: normal;
+  backdrop-filter: blur(16px);
   pointer-events: none;
 }
 
@@ -109,7 +99,31 @@ h3 { font-size: 20px; }
   gap: 12px;
   margin-left: 12px;
   font-family: var(--mono);
-  font-size: 14px;
+  font-size: 12px;
+}
+
+.authslot > span {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.authslot .linkish {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--hairline);
+  border-radius: 2px;
+  padding: 8px 10px;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.authslot .linkish:hover {
+  border-color: var(--black);
+  background: var(--black);
+  color: var(--bone);
 }
 
 .authslot a { text-decoration: none; }
@@ -138,6 +152,8 @@ main,
 .top {
   padding-top: 112px;
   padding-bottom: 48px;
+  border-bottom: 1px solid var(--hairline);
+  margin-bottom: 48px;
 }
 
 main {
@@ -166,7 +182,6 @@ main.stack > section + section { margin-top: 144px; }
   color: var(--ash);
 }
 
-.top p { font-size: 20px; }
 .eyebrow,
 label,
 .textlink,
@@ -183,6 +198,8 @@ label,
   line-height: 1.12;
   letter-spacing: 0.14px;
 }
+
+.top p { font-size: 14px; }
 
 label {
   display: block;
@@ -219,7 +236,6 @@ input::placeholder,
 textarea::placeholder { color: var(--ash); }
 
 .primary,
-.linkbtn,
 .btn {
   width: 100%;
   min-height: 50px;
@@ -238,7 +254,6 @@ textarea::placeholder { color: var(--ash); }
 }
 
 .primary:hover:not(:disabled),
-.linkbtn:hover,
 .btn:hover {
   background: var(--bone);
   color: var(--black);
@@ -254,30 +269,6 @@ textarea::placeholder { color: var(--ash); }
 
 .secondary,
 .textlink { text-decoration: underline; text-underline-offset: 4px; }
-
-.box,
-.panel form,
-.mine,
-.room-select,
-.timeline-wrap,
-.room-card,
-.hero-side,
-.studio-note,
-.card,
-li.gig {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.box,
-.panel form,
-.mine,
-.room-select {
-  border-top: 1px solid var(--hairline);
-  padding: 12px 0;
-}
 
 .error { min-height: 1.2em; margin: 12px 0 0; color: var(--black); font-size: 14px; }
 
@@ -296,6 +287,162 @@ li.gig {
   transition: transform 0.25s ease;
 }
 .toast.show { transform: translate(-50%, 0); }
+
+.top h1 {
+  letter-spacing: -.035em;
+}
+
+.top p {
+  max-width: 720px;
+}
+
+.site-footer {
+  max-width: 1576px;
+  margin: 120px auto 0;
+  padding: 32px 12px 48px;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  align-items: flex-end;
+}
+
+.site-footer div {
+  max-width: 520px;
+}
+
+.footer-brand {
+  font-family: var(--mono);
+  font-size: 18px;
+  text-decoration: none;
+}
+
+.site-footer p {
+  margin: 10px 0 0;
+  color: var(--ash);
+  font-size: 15px;
+}
+
+.site-footer nav {
+  display: flex;
+  gap: 20px;
+}
+
+.site-footer nav a {
+  font-family: var(--mono);
+  font-size: 12px;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.site-footer nav a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.confirm-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(440px, calc(100vw - 40px));
+  margin: auto;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 4px;
+  background: var(--bone);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .24);
+  color: var(--black);
+  padding: 28px;
+}
+
+.confirm-dialog::backdrop {
+  background: rgba(0, 0, 0, .42);
+  backdrop-filter: blur(5px);
+}
+
+.confirm-dialog[open] {
+  animation: dialog-enter .18s ease-out both;
+}
+
+@keyframes dialog-enter {
+  from { opacity: 0; transform: translateY(12px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.dialog-kicker {
+  margin: 0 0 10px;
+  color: var(--ash);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .12em;
+}
+
+.confirm-dialog h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 34px;
+  letter-spacing: -.02em;
+}
+
+.confirm-dialog > p:not(.dialog-kicker) {
+  max-width: 360px;
+  margin: 12px 0 24px;
+  color: var(--ash);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline);
+}
+
+.dialog-button {
+  min-height: 44px;
+  border: 1px solid var(--black);
+  border-radius: 2px;
+  padding: 10px 16px;
+  font-family: var(--mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.dialog-cancel {
+  background: var(--bone);
+  color: var(--black);
+}
+
+.dialog-cancel:hover {
+  background: #f1f0ed;
+}
+
+.dialog-confirm {
+  background: var(--black);
+  color: var(--bone);
+}
+
+.dialog-confirm:hover {
+  background: #242424;
+}
+
+@media (max-width: 600px) {
+  .confirm-dialog {
+    padding: 22px;
+  }
+
+  .confirm-dialog h2 {
+    font-size: 28px;
+  }
+
+  .dialog-actions {
+    flex-direction: column-reverse;
+  }
+
+  .dialog-button {
+    width: 100%;
+  }
+}
 
 .tags {
   display: flex;
@@ -325,13 +472,26 @@ a:focus-visible {
 
 @media (max-width: 600px) {
   body { font-size: 16.67px; }
-  .nav { flex-wrap: wrap; min-height: 56px; }
+  .nav { flex-wrap: wrap; min-height: 56px; padding: 8px 12px; }
   .nav a { font-size: 12px; }
-  .nav .brand { width: 32px; height: 32px; }
-  .authslot { margin-left: auto; }
+  .nav .brand { width: auto; height: auto; }
+  .authslot { width: auto; justify-content: flex-end; margin-left: auto; margin-top: 0; }
+  .authslot > span { display: none; }
+  .authslot { gap: 6px; }
+  .authslot .linkish { min-height: 32px; padding: 7px 8px; }
+  .nav > a[href="#rooms"],
+  .nav > a[href="index.html#rooms"] { display: none; }
   .top { padding-top: 88px; }
   main { padding-inline: 12px; }
   .top, .hero, .authbox, .room-step, .home-main { padding-inline: 12px; }
+  .site-footer {
+    align-items: flex-start;
+    flex-direction: column;
+    margin-top: 72px;
+  }
+  .site-footer nav {
+    flex-wrap: wrap;
+  }
 }
 
 .nav { animation: nav-arrive .45s ease-out both; }
@@ -351,29 +511,18 @@ main.stack > section:nth-child(2) { animation-delay: .08s; }
 main.stack > section:nth-child(3) { animation-delay: .16s; }
 .room-card,
 .card,
-li.gig,
 .room-option {
   animation: item-arrive .42s ease-out both;
 }
 .room-card:nth-child(2),
 .card:nth-child(2),
-li.gig:nth-child(2),
 .room-option:nth-child(2) { animation-delay: .06s; }
 .room-card:nth-child(3),
 .card:nth-child(3),
-li.gig:nth-child(3),
 .room-option:nth-child(3) { animation-delay: .12s; }
 .room-card:nth-child(4),
 .card:nth-child(4),
-li.gig:nth-child(4),
 .room-option:nth-child(4) { animation-delay: .18s; }
-.primary,
-.secondary,
-.textlink,
-.btn,
-.nav a,
-.daynav button,
-.slot,
 a,
 button,
 input,
@@ -385,7 +534,6 @@ select,
 }
 .room-card,
 .card,
-li.gig,
 .room-option {
   transition: color .18s ease, background-color .18s ease, border-color .18s ease,
     opacity .18s ease, transform .22s ease;
@@ -395,17 +543,11 @@ li.gig,
 .secondary:hover,
 .textlink:hover,
 .room-card:hover,
-.card:hover,
-li.gig:hover {
+.card:hover {
   transform: translateY(-2px);
 }
-.room-card-image,
-.room-option-image,
 .selected-room-photo {
   transition: filter .25s ease, opacity .25s ease;
-}
-.dashboard-page table.data tbody tr {
-  animation: item-arrive .35s ease-out both;
 }
 
 @keyframes nav-arrive {

@@ -1,30 +1,108 @@
-.login-page .top { text-align: center; }
-.authbox { max-width: 440px; margin: 0 auto; }
-.tabs { display: flex; gap: .5rem; margin-bottom: 1rem; }
-.tabs button {
-  flex: 1; padding: .55rem 1rem; background: var(--coal); border: 2px solid var(--iron); border-radius: 6px; cursor: pointer;
-  font-family: var(--display); font-weight: 700; font-size: 1.05rem; color: var(--ash);
+.login-page {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(0, 0, 0, .035), transparent 32rem),
+    var(--bone);
 }
-.tabs button[aria-selected="true"] { background: var(--pink); border-color: var(--pink); color: #ffffff; }
-.hint { font-size: .8rem; color: var(--ash); margin: .3rem 0 0; }
-.text-button { display: block; margin: .8rem auto 0; border: 0; padding: .2rem; background: transparent; color: var(--pink); cursor: pointer; font: inherit; }
-.text-button:hover { text-decoration: underline; }
 
-.login-page .top { text-align: center; }
-.authbox { max-width: 440px; }
-.tabs { gap: 12px; margin-bottom: 24px; }
-.tabs button {
+.login-page .top {
+  padding-top: 132px;
+  padding-bottom: 36px;
+  text-align: center;
+}
+
+.login-page .top h1 {
+  font-size: clamp(48px, 7vw, 64px);
+  letter-spacing: -.035em;
+}
+
+.login-page .top p {
+  margin-bottom: 0;
+  color: var(--ash);
+}
+
+.login-page .authbox {
+  width: min(440px, 100%);
+  margin: 0 auto;
+  padding: 0;
   border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.login-page .tabs {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 24px;
   border-bottom: 1px solid var(--hairline);
-  border-radius: 0;
+}
+
+.login-page .tabs button {
+  flex: 1;
+  min-height: 48px;
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--ash);
   font-family: var(--mono);
-  font-size: 14px;
-  font-weight: 400;
+  font-size: 12px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  cursor: pointer;
 }
-.tabs button[aria-selected="true"] {
-  border-bottom: 2px solid var(--black);
-  background: transparent;
+
+.login-page .tabs button[aria-selected="true"] {
+  border-bottom-color: var(--black);
   color: var(--black);
 }
+
+.login-page .authbox .box {
+  margin-top: 20px;
+  border: 1px solid var(--hairline);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, .78);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, .045);
+  padding: 22px;
+}
+
+.login-page .authbox input {
+  min-height: 50px;
+  border: 1px solid var(--hairline);
+  border-radius: 3px;
+  background: #fbfbfa;
+  padding-inline: 12px;
+}
+
+.login-page .authbox input:focus {
+  border-color: var(--black);
+  background: var(--bone);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, .055);
+}
+
+.login-page .authbox .primary {
+  min-height: 48px;
+  margin-top: 18px;
+  border-radius: 3px;
+}
+
+.login-page .hint {
+  margin: 5px 0 0;
+  color: var(--ash);
+  font-size: 12px;
+}
+
+.login-page .login-note { margin-top: 16px; }
+
+.login-page .text-button {
+  display: block;
+  margin: 14px auto 0;
+  border: 0;
+  background: transparent;
+  color: var(--ash);
+  font-family: var(--mono);
+  font-size: 12px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.login-page .text-button:hover { text-decoration: underline; }

@@ -8,35 +8,6 @@ function el(tag, className, text) {
   if (text !== undefined) node.textContent = text;
   return node;
 }
-const ROOM_PHOTOS = [
-  {
-    names: ["writingroom", "writing"],
-    images: [
-      "assets/images/rooms/writingroom.jpg",
-      "assets/images/room-1/wide.jpg",
-    ],
-  },
-  {
-    names: ["liveroom", "live"],
-    images: [
-      "assets/images/rooms/liveroom.jpg",
-      "assets/images/room-1/drums.jpg",
-    ],
-  },
-  {
-    names: ["kerwinroom", "kerwin"],
-    images: ["assets/images/rooms/kerwinroom.jpg"],
-  },
-  {
-    names: ["booth", "vocal"],
-    images: ["assets/images/rooms/booth.jpg"],
-  },
-];
-function roomImagesFor(name) {
-  const roomName = String(name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const match = ROOM_PHOTOS.find(room => room.names.some(part => roomName.includes(part)));
-  return match ? match.images : [];
-}
 function toISO(d) {
   const p = n => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
@@ -71,6 +42,12 @@ let currentUser = null;  // { id, name, email, role } or null
 
 async function initApp() {
   const [cfg, me] = await Promise.all([api.config(), api.me()]);
+  if ($(".hero")) {
+    document.documentElement.style.setProperty(
+      "--hero-image",
+      `url("${api.publicImageUrl("assets/images/background.jpg")}")`
+    );
+  }
   CURRENCY = cfg.currency;
   hours = Array.from({ length: cfg.closeHour - cfg.openHour }, (_, i) => cfg.openHour + i);
   currentUser = me.user;
@@ -97,9 +74,54 @@ function renderAuthSlot() {
   const out = el("button", "linkish", "Log out");
   out.type = "button";
   out.addEventListener("click", async () => {
-    try { await api.logout(); } finally { location.href = "index.html"; }
+    const confirmed = await confirmLogout();
+    if (!confirmed) return;
+    try {
+      await api.logout();
+    } finally {
+      location.href = "index.html";
+    }
   });
   slot.append(dash, out);
+}
+
+function confirmLogout() {
+  return new Promise(resolve => {
+    const dialog = el("dialog", "confirm-dialog");
+    dialog.id = "logout-dialog";
+    dialog.setAttribute("aria-labelledby", "logout-dialog-title");
+    dialog.setAttribute("aria-describedby", "logout-dialog-description");
+
+    const kicker = el("p", "dialog-kicker", "END SESSION");
+    const title = el("h2", "", "Log out of Studizz1?");
+    title.id = "logout-dialog-title";
+    const copy = el("p", "", "You’ll need to sign in again to manage bookings or access your studio dashboard.");
+    copy.id = "logout-dialog-description";
+
+    const actions = el("div", "dialog-actions");
+    const cancel = el("button", "dialog-button dialog-cancel", "Stay logged in");
+    cancel.type = "button";
+    const confirm = el("button", "dialog-button dialog-confirm", "Log out");
+    confirm.type = "button";
+    actions.append(cancel, confirm);
+    dialog.append(kicker, title, copy, actions);
+    document.body.append(dialog);
+    dialog.addEventListener("close", () => {
+      const confirmed = dialog.returnValue === "confirm";
+      dialog.remove();
+      resolve(confirmed);
+    }, { once: true });
+    dialog.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        dialog.close("cancel");
+      }
+    });
+    cancel.addEventListener("click", () => dialog.close("cancel"));
+    confirm.addEventListener("click", () => dialog.close("confirm"));
+    dialog.showModal();
+    cancel.focus();
+  });
 }
 
 /* One gig row, used on the home page and the gigs page */
