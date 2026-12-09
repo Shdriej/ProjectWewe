@@ -87,6 +87,70 @@
 }
 .dashboard-nav a:hover,
 .dashboard-nav a.active { border-bottom-color: var(--black); color: var(--black); }
+.notification-count {
+  display: inline-grid;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 4px;
+  padding: 0 5px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--black);
+  color: var(--bone);
+  font-size: 10px;
+}
+
+.booking-notifications { display: grid; gap: 10px; }
+.notification-toolbar { display: flex; justify-content: flex-end; }
+.notification-toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ash);
+  font-family: var(--mono);
+  font-size: 11px;
+  text-transform: uppercase;
+}
+.notification-toolbar select {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--hairline);
+  background: var(--bone);
+  color: var(--black);
+  font-family: var(--mono);
+  font-size: 12px;
+  text-transform: none;
+}
+.booking-notification {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 20px;
+  padding: 18px 20px;
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, .72);
+}
+.booking-notification h3 { margin: 0; font-family: var(--serif); font-size: 21px; }
+.booking-notification p { margin: 5px 0 0; color: var(--ash); line-height: 1.45; }
+.booking-notification small { color: var(--ash); font-family: var(--mono); font-size: 11px; }
+.booking-notification .notification-status {
+  align-self: start;
+  padding: 5px 8px;
+  border: 1px solid var(--hairline);
+  color: var(--ash);
+  font-family: var(--mono);
+  font-size: 10px;
+  text-align: center;
+  text-transform: uppercase;
+}
+.booking-notification.status-pending_payment .notification-status,
+.booking-notification.status-pending_review .notification-status,
+.booking-notification.status-awaiting_downpayment .notification-status,
+.booking-notification.status-payment_under_review .notification-status { color: #875612; }
+.booking-notification.status-confirmed .notification-status { color: #32633e; }
+.booking-notification.status-cancelled .notification-status,
+.booking-notification.status-payment_rejected .notification-status,
+.booking-notification.status-payment_hold_expired .notification-status { color: #a22b36; }
+.booking-notifications > .empty { margin: 0; padding: 20px; border: 1px solid var(--hairline); color: var(--ash); }
 
 .metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
 .metric-card {
@@ -188,6 +252,8 @@
 
 @media (max-width: 700px) {
   .dashboard-page .dashboard-header { align-items: flex-start; flex-direction: column; padding-top: 104px; }
+  .booking-notification { padding: 14px; }
+  .booking-notification h3 { font-size: 19px; }
   .dashboard-header h1 { font-size: 44px; }
   .dashboard-account { width: 100%; min-width: 0; }
   .dashboard-nav { flex-wrap: wrap; overflow: visible; }

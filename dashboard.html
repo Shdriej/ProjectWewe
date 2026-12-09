@@ -38,6 +38,7 @@
       <nav class="dashboard-nav" aria-label="Dashboard sections">
         <a href="#sec-account" class="active">Account</a>
         <a href="#sec-bookings">My bookings</a>
+        <a href="#sec-notifications">Booking notifications <span class="notification-count" id="booking-notification-count" aria-label="0 notifications">0</span></a>
         <a href="#sec-studios" data-manager hidden>Studio</a>
         <a href="#sec-gigs" data-manager hidden>Gigs</a>
         <a href="#sec-studio-bookings" data-manager hidden>Studio bookings</a>
@@ -88,6 +89,11 @@
     <section id="sec-bookings" hidden>
       <h2>My bookings</h2>
       <div class="box stackbox" id="my-bookings"></div>
+    </section>
+
+    <section id="sec-notifications" hidden>
+      <h2>Booking notifications</h2>
+      <div class="booking-notifications" id="booking-notifications" aria-live="polite"></div>
     </section>
 
     <!-- owner + admin -->

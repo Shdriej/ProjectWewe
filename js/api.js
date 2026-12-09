@@ -94,6 +94,14 @@ const api = (() => {
     }
   }
 
+  function requiredNumber(value, label, { minimum = 0 } = {}) {
+    const number = Number(value);
+    if (!Number.isFinite(number) || number < minimum) {
+      throw new Error(`${label} must be a number of ${minimum} or more.`);
+    }
+    return number;
+  }
+
   function toProfile(profile) {
     return {
       id: profile.id,
@@ -432,7 +440,7 @@ const api = (() => {
             studio_id: studioId,
             name: requiredText(body.name, "Room name"),
             description: body.desc || "",
-            hourly_rate: Number(body.rate),
+            hourly_rate: requiredNumber(body.rate, "Hourly rate", { minimum: 1 }),
             image_paths: imagePath ? [imagePath] : [],
           })
           .select("id,studio_id,name,description,hourly_rate,image_paths")
@@ -449,7 +457,7 @@ const api = (() => {
       const updates = {
         name: requiredText(body.name, "Room name"),
         description: body.desc || "",
-        hourly_rate: Number(body.rate),
+        hourly_rate: requiredNumber(body.rate, "Hourly rate", { minimum: 1 }),
       };
 
       if (body.image) {
@@ -614,15 +622,21 @@ const api = (() => {
 
     createGig: async body => {
       await requireRole("owner", "admin");
+      const start = Number(body.start);
+      const end = Number(body.end);
+      const price = requiredNumber(body.price, "Ticket price");
+      if (!Number.isInteger(start) || !Number.isInteger(end) || end <= start) {
+        throw new Error("Choose a valid start and end time.");
+      }
       const { data, error } = await client().rpc("create_gig", {
         p_room_id: body.roomId,
         p_title: requiredText(body.title, "Title"),
         p_act: requiredText(body.act, "Act"),
         p_genre: requiredText(body.genre, "Genre"),
-        p_price: Number(body.price),
+        p_price: price,
         p_date: body.date,
-        p_start_hour: body.start,
-        p_end_hour: body.end,
+        p_start_hour: start,
+        p_end_hour: end,
       });
       if (error) {
         const e = new Error(error.message);

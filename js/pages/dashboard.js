@@ -7,6 +7,11 @@ let myBookings = [];
 let myBookingsStatusFilter = "";
 let studioBookingsCache = null;
 let studioBookingsStatusFilter = "";
+let bookingNotificationSnapshot = null;
+let notificationRefreshInFlight = false;
+let bookingNotificationSort = "recent";
+let bookingNotificationBookings = [];
+let bookingNotificationAudience = "customer";
 
 const STUDIO_BOOKING_STATUSES = [
   "Awaiting downpayment",
@@ -114,6 +119,142 @@ function bookingStatus(b) {
   return b.status;
 }
 
+function bookingNotificationMessage(booking, audience) {
+  const status = bookingStatus(booking);
+  if (status === "Awaiting downpayment") {
+    return audience === "owner"
+      ? `${booking.customerName || "A customer"} has a booking request awaiting the downpayment.`
+      : "Your booking request is awaiting the downpayment.";
+  }
+  if (status === "Payment hold expired") {
+    return audience === "owner"
+      ? `The payment hold for ${booking.customerName || "a customer"}'s booking has expired.`
+      : "Your payment hold expired. Submit a new booking request to reserve these dates.";
+  }
+  if (status === "Payment under review") {
+    return audience === "owner"
+      ? `${booking.customerName || "A customer"} submitted a payment reference for review.`
+      : "Your payment reference is being reviewed by the studio.";
+  }
+  if (status === "Payment rejected") {
+    return audience === "owner"
+      ? `The payment for ${booking.customerName || "a customer"}'s booking was rejected.`
+      : "Your payment was rejected and the held dates were released.";
+  }
+  if (status === "confirmed") {
+    return audience === "owner"
+      ? `The booking for ${booking.customerName || "a customer"} is confirmed.`
+      : "Your booking is confirmed.";
+  }
+  if (status === "cancelled") {
+    return audience === "owner"
+      ? `${booking.customerName || "A customer's"} booking was cancelled.`
+      : "Your booking was cancelled.";
+  }
+  return `Booking status: ${status}.`;
+}
+
+function renderBookingNotifications(bookings, audience, announceChanges) {
+  const root = $("#booking-notifications");
+  bookingNotificationBookings = bookings;
+  bookingNotificationAudience = audience;
+  const grouped = new Map();
+  bookings.forEach(booking => {
+    const key = booking.payment?.id || booking.id;
+    const group = grouped.get(key) || { booking, count: 0, dates: [] };
+    group.count++;
+    group.dates.push(booking.date);
+    if (Date.parse(booking.createdAt) > Date.parse(group.booking.createdAt)) group.booking = booking;
+    grouped.set(key, group);
+  });
+
+  const snapshot = new Map();
+  bookings.forEach(booking => {
+    snapshot.set(booking.id, `${booking.status}:${booking.payment?.status || ""}`);
+  });
+  if (announceChanges && bookingNotificationSnapshot) {
+    const changed = [...snapshot].filter(([id, status]) => bookingNotificationSnapshot.get(id) !== status);
+    if (changed.length) {
+      toast(changed.length === 1 ? "A booking status has changed." : `${changed.length} booking statuses have changed.`);
+    }
+  }
+  bookingNotificationSnapshot = snapshot;
+
+  const notifications = [...grouped.values()]
+    .sort((a, b) => Date.parse(b.booking.createdAt) - Date.parse(a.booking.createdAt))
+    .slice(0, 10);
+  root.replaceChildren();
+  const toolbar = el("div", "notification-toolbar");
+  const sortLabel = el("label", "", "Sort notifications");
+  const sortControl = el("select", "notification-sort");
+  sortControl.setAttribute("aria-label", "Sort booking notifications");
+  sortControl.append(
+    new Option("Newest first", "recent"),
+    new Option("Status A–Z", "status-asc"),
+    new Option("Status Z–A", "status-desc")
+  );
+  sortControl.value = bookingNotificationSort;
+  sortControl.addEventListener("change", () => {
+    bookingNotificationSort = sortControl.value;
+    renderBookingNotifications(bookingNotificationBookings, bookingNotificationAudience, false);
+  });
+  sortLabel.append(sortControl);
+  toolbar.append(sortLabel);
+  root.append(toolbar);
+
+  if (bookingNotificationSort !== "recent") {
+    const direction = bookingNotificationSort === "status-asc" ? 1 : -1;
+    notifications.sort((a, b) => {
+      const byStatus = bookingStatus(a.booking).localeCompare(bookingStatus(b.booking), undefined, { sensitivity: "base" });
+      return byStatus ? byStatus * direction : Date.parse(b.booking.createdAt) - Date.parse(a.booking.createdAt);
+    });
+  }
+
+  $("#booking-notification-count").textContent = String(notifications.length);
+  $("#booking-notification-count").setAttribute("aria-label", `${notifications.length} booking notifications`);
+  if (!notifications.length) {
+    root.append(el("p", "empty", "No booking updates yet."));
+    return;
+  }
+
+  notifications.forEach(({ booking, count, dates }) => {
+    const status = bookingStatus(booking);
+    const className = status.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+    const card = el("article", `booking-notification status-${className}`);
+    const detail = el("div");
+    const location = `${booking.studioName} · ${booking.roomName}`;
+    const title = count > 1
+      ? `${count} booking dates · ${location}`
+      : `${location} · ${fmtDate(booking.date)}`;
+    detail.append(el("h3", "", title));
+    detail.append(el("p", "", bookingNotificationMessage(booking, audience)));
+    if (count > 1) {
+      const sortedDates = [...new Set(dates)].sort();
+      detail.append(el("small", "", sortedDates.map(fmtDate).join(", ")));
+    }
+    card.append(detail, el("span", "notification-status", status));
+    root.append(card);
+  });
+}
+
+async function refreshBookingNotifications() {
+  if (notificationRefreshInFlight || document.visibilityState === "hidden") return;
+  notificationRefreshInFlight = true;
+  try {
+    if (isManager()) {
+      const data = await api.studioBookings({ page: 1, limit: 100 });
+      renderBookingNotifications(data.bookings, "owner", true);
+      await Promise.all([loadStudioBookings(), loadPendingPayments()]);
+    } else {
+      myBookings = await api.myBookings();
+      renderMyBookings();
+      renderBookingNotifications(myBookings, "customer", true);
+    }
+  } finally {
+    notificationRefreshInFlight = false;
+  }
+}
+
 function cancelButton(b) {
   return btn("Cancel", "danger", async () => {
     const pending = b.payment && ["pending_payment", "pending_review", "expired"].includes(b.payment.status);
@@ -173,6 +314,7 @@ async function loadMyBookings() {
   myBookings = await api.myBookings();
   $("#metric-my-bookings").textContent = myBookings.length;
   renderMyBookings();
+  if (!isManager()) renderBookingNotifications(myBookings, "customer", false);
 }
 
 function renderMyBookings() {
@@ -413,6 +555,11 @@ async function loadStudioBookings() {
   );
 }
 
+async function loadBookingNotifications() {
+  const data = await api.studioBookings({ page: 1, limit: 100 });
+  renderBookingNotifications(data.bookings, "owner", false);
+}
+
 /* ============ GCash payment review (owner, admin) ============ */
 async function loadPendingPayments() {
   const box = $("#payment-review");
@@ -544,9 +691,15 @@ function wireForms() {
     e.preventDefault();
     const studioId = studios[0]?.id;
     if (!studioId) { $("#gig-error").textContent = "The studio profile is unavailable."; return; }
+    const start = Number($("#gig-start").value);
+    const end = Number($("#gig-end").value);
+    if (end <= start) {
+      $("#gig-error").textContent = "The end time must be later than the start time.";
+      return;
+    }
     const body = {
       title: $("#gig-title").value, act: $("#gig-act").value, genre: $("#gig-genre").value, price: $("#gig-price").value,
-      date: $("#gig-date").value, start: Number($("#gig-start").value), end: Number($("#gig-end").value),
+      date: $("#gig-date").value, start, end,
       studioId,
       roomId: $("#gig-room").value,
     };
@@ -608,6 +761,7 @@ async function init() {
     return;
   }
   $("#sec-account").hidden = false;
+  $("#sec-notifications").hidden = false;
   $("#page-sub").textContent = `Signed in as ${currentUser.name} (${currentUser.role}).`;
   $("#account-name").textContent = currentUser.name;
   $("#account-role").textContent = `${currentUser.role} account`;
@@ -620,7 +774,7 @@ async function init() {
     ["#sec-studios", "#sec-gigs", "#sec-studio-bookings", "#sec-payment-review"].forEach(s => { $(s).hidden = false; });
     fillHourSelects();
     wireForms();
-    jobs.push(load(loadStudios), load(loadGigs), load(loadStudioBookings), load(loadPendingPayments));
+    jobs.push(load(loadStudios), load(loadGigs), load(loadStudioBookings), load(loadPendingPayments), load(loadBookingNotifications));
   }
   if (currentUser.role === "admin") {
     document.querySelectorAll("[data-admin]").forEach(node => { node.hidden = false; });
@@ -636,6 +790,10 @@ async function init() {
   });
 
   await Promise.all(jobs);
+  window.setInterval(() => load(refreshBookingNotifications), 60000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") load(refreshBookingNotifications);
+  });
 }
 
 init();
