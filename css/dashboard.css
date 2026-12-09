@@ -2,6 +2,29 @@
   background: radial-gradient(circle at 100% 0%, rgba(0, 0, 0, .035), transparent 26rem), var(--bone);
 }
 
+.action-confirmation {
+  width: min(440px, calc(100% - 32px));
+  max-width: calc(100% - 32px);
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  background: var(--bone);
+  color: var(--black);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .2);
+}
+.action-confirmation::backdrop { background: rgba(0, 0, 0, .42); backdrop-filter: blur(2px); }
+.confirmation-content { padding: 28px; }
+.confirmation-eyebrow { margin: 0 0 10px; color: var(--ash); font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.confirmation-content h2 { font-size: 32px; letter-spacing: -.02em; }
+.confirmation-content > p:not(.confirmation-eyebrow) { margin: 12px 0 0; color: var(--ash); font-size: 16px; line-height: 1.5; }
+.confirmation-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 26px; }
+.confirmation-actions .btn,
+.confirmation-actions .primary { width: auto; min-width: 116px; min-height: 44px; margin: 0; padding: 10px 14px; }
+.confirmation-actions .confirmation-cancel { border-color: var(--hairline); background: transparent; color: var(--black); }
+.confirmation-actions .confirmation-cancel:hover { border-color: var(--black); background: #f1f0ed; color: var(--black); }
+.confirmation-actions .primary.danger { border-color: #a22b36; background: #a22b36; color: #fff; }
+.confirmation-actions .primary.danger:hover:not(:disabled) { border-color: #81212b; background: #81212b; color: #fff; }
+
 .dashboard-page .dashboard-header {
   display: flex;
   align-items: flex-end;
@@ -139,8 +162,12 @@
 .dashboard-page table.data tbody tr { height: 60px; transition: background-color .18s ease; animation: item-arrive .35s ease-out both; }
 .dashboard-page table.data tbody tr:hover { background: #f1f0ed; }
 .dashboard-page table.data td .btn { display: inline-block; width: auto; min-height: 36px; margin: 2px; padding: 8px 10px; }
+.dashboard-page #studio-list table.data td:last-child .btn { width: 76px; text-align: center; white-space: nowrap; }
 .dashboard-page .booking-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .dashboard-page .booking-actions .btn { margin: 0; }
+.dashboard-page #payment-review .booking-actions .btn { width: 124px; text-align: center; }
+.dashboard-page .booking-toolbar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.dashboard-page .booking-toolbar select { width: auto; min-width: 180px; min-height: 36px; padding: 6px 10px; border: 1px solid var(--hairline); background: var(--bone); color: var(--black); font-family: var(--mono); font-size: 12px; }
 .dashboard-page table.data select { width: 100%; min-height: 36px; padding: 6px; border: 1px solid var(--hairline); background: var(--bone); color: var(--black); font-family: var(--mono); font-size: 14px; }
 
 .dashboard-page .pager { display: flex; align-items: center; gap: 12px; padding: 12px; color: var(--ash); font-family: var(--mono); font-size: 12px; }

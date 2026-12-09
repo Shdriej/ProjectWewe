@@ -191,6 +191,17 @@
   </footer>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <dialog class="action-confirmation" id="action-confirmation" aria-labelledby="action-confirmation-title" aria-describedby="action-confirmation-message">
+    <div class="confirmation-content">
+      <p class="confirmation-eyebrow">Payment review</p>
+      <h2 id="action-confirmation-title"></h2>
+      <p id="action-confirmation-message"></p>
+      <div class="confirmation-actions">
+        <button type="button" class="btn confirmation-cancel" id="action-confirmation-cancel">Cancel</button>
+        <button type="button" class="primary" id="action-confirmation-accept">Confirm</button>
+      </div>
+    </div>
+  </dialog>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/supabase-config.js"></script>
   <script src="js/utils.js"></script>
