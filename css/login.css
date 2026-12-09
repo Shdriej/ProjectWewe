@@ -76,7 +76,12 @@
 .login-page .authbox input:focus {
   border-color: var(--black);
   background: var(--bone);
-  box-shadow: 0 0 0 3px rgba(0, 0, 0, .055);
+  box-shadow: none;
+  outline: none;
+}
+
+.login-page .authbox input:focus-visible {
+  outline: none;
 }
 
 .login-page .authbox .primary {

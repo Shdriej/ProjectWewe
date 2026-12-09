@@ -3,6 +3,21 @@
 let studios = [];                        // studios this user manages, each with its rooms
 const paging = { bookings: 1, users: 1 };
 const PAGE_SIZE = 15;
+let myBookings = [];
+let myBookingsStatusFilter = "";
+let studioBookingsCache = null;
+let studioBookingsStatusFilter = "";
+
+const STUDIO_BOOKING_STATUSES = [
+  "Awaiting downpayment",
+  "Payment hold expired",
+  "Payment rejected",
+  "Payment under review",
+  "cancelled",
+  "confirmed",
+  "pending_payment",
+  "pending_review",
+];
 
 const isManager = () => currentUser.role === "owner" || currentUser.role === "admin";
 
@@ -12,6 +27,30 @@ function btn(label, cls, onClick) {
   b.type = "button";
   b.addEventListener("click", onClick);
   return b;
+}
+
+function confirmAction({ title, message, confirmLabel, danger = false }) {
+  const dialog = $("#action-confirmation");
+  const cancelButton = $("#action-confirmation-cancel");
+  const confirmButton = $("#action-confirmation-accept");
+  $("#action-confirmation-title").textContent = title;
+  $("#action-confirmation-message").textContent = message;
+  confirmButton.textContent = confirmLabel;
+  confirmButton.classList.toggle("danger", danger);
+
+  return new Promise(resolve => {
+    dialog.returnValue = "";
+    dialog.addEventListener("close", () => {
+      resolve(dialog.returnValue === "confirm");
+    }, { once: true });
+    cancelButton.onclick = () => dialog.close("cancel");
+    confirmButton.onclick = () => dialog.close("confirm");
+    dialog.onclick = event => {
+      if (event.target === dialog) dialog.close("cancel");
+    };
+    dialog.showModal();
+    cancelButton.focus();
+  });
 }
 
 function money(amount) {
@@ -123,6 +162,7 @@ function bookingActions(b, seenGroups) {
 }
 
 function reloadBookings() {
+  studioBookingsCache = null;
   const jobs = [loadMyBookings()];
   if (isManager()) jobs.push(loadStudioBookings(), loadPendingPayments());
   return Promise.all(jobs);
@@ -130,19 +170,47 @@ function reloadBookings() {
 
 /* ============ My bookings ============ */
 async function loadMyBookings() {
+  myBookings = await api.myBookings();
+  $("#metric-my-bookings").textContent = myBookings.length;
+  renderMyBookings();
+}
+
+function renderMyBookings() {
   const box = $("#my-bookings");
-  const list = await api.myBookings();
-  $("#metric-my-bookings").textContent = list.length;
   box.replaceChildren();
-  if (!list.length) {
+  if (!myBookings.length) {
     box.append(el("p", "empty", "You haven't booked anything yet."));
     return;
   }
+
+  const statuses = [...new Set(myBookings.map(bookingStatus))].sort((a, b) => a.localeCompare(b));
+  if (!statuses.includes(myBookingsStatusFilter)) myBookingsStatusFilter = "";
+  const statusFilter = el("select", "booking-status-filter");
+  statusFilter.setAttribute("aria-label", "Filter bookings by status");
+  statusFilter.append(new Option("All statuses", ""));
+  statuses.forEach(status => statusFilter.append(new Option(status, status)));
+  statusFilter.value = myBookingsStatusFilter;
+  statusFilter.addEventListener("change", () => {
+    myBookingsStatusFilter = statusFilter.value;
+    renderMyBookings();
+  });
+  const toolbar = el("div", "booking-toolbar");
+  toolbar.append(statusFilter);
+  box.append(toolbar);
+
+  const filteredBookings = myBookingsStatusFilter
+    ? myBookings.filter(booking => bookingStatus(booking) === myBookingsStatusFilter)
+    : myBookings;
+  if (!filteredBookings.length) {
+    box.append(el("p", "empty", "No bookings with this status."));
+    return;
+  }
+
   const seenGroups = new Set();
   const summarizedGroups = new Set();
   box.append(table(
     ["Studio", "Room", "Date", "Time", "Total", "Request deposit / balance due", "Status", "Actions"],
-    list.map(b => {
+    filteredBookings.map(b => {
       const status = bookingStatus(b);
       const showPaymentSummary = b.payment && !summarizedGroups.has(b.payment.id);
       if (showPaymentSummary) {
@@ -269,20 +337,60 @@ function syncGigWhere() {
 }
 
 /* ============ Studio bookings (owner, admin) ============ */
+async function fetchAllStudioBookings() {
+  const firstPage = await api.studioBookings({ page: 1, limit: 100 });
+  const bookings = [...firstPage.bookings];
+  const pageCount = Math.ceil(firstPage.total / firstPage.limit);
+  for (let page = 2; page <= pageCount; page++) {
+    const data = await api.studioBookings({ page, limit: firstPage.limit });
+    bookings.push(...data.bookings);
+  }
+  return bookings;
+}
+
 async function loadStudioBookings() {
   const box = $("#studio-bookings");
-  const data = await api.studioBookings({ page: paging.bookings, limit: PAGE_SIZE });
-  $("#metric-studio-bookings").textContent = data.total;
+  let total;
+  let bookings;
+  if (studioBookingsStatusFilter) {
+    if (!studioBookingsCache) studioBookingsCache = await fetchAllStudioBookings();
+    const filtered = studioBookingsCache.filter(b => bookingStatus(b) === studioBookingsStatusFilter);
+    total = filtered.length;
+    const start = (paging.bookings - 1) * PAGE_SIZE;
+    bookings = filtered.slice(start, start + PAGE_SIZE);
+    $("#metric-studio-bookings").textContent = studioBookingsCache.length;
+  } else {
+    const data = await api.studioBookings({ page: paging.bookings, limit: PAGE_SIZE });
+    total = data.total;
+    bookings = data.bookings;
+    $("#metric-studio-bookings").textContent = data.total;
+  }
   box.replaceChildren();
-  if (!data.total) {
-    box.append(el("p", "empty", "No bookings at the studio yet."));
+
+  const statusFilter = el("select", "booking-status-filter");
+  statusFilter.setAttribute("aria-label", "Filter studio bookings by status");
+  statusFilter.append(new Option("All statuses", ""));
+  STUDIO_BOOKING_STATUSES.forEach(status => statusFilter.append(new Option(status, status)));
+  statusFilter.value = studioBookingsStatusFilter;
+  statusFilter.addEventListener("change", () => {
+    studioBookingsStatusFilter = statusFilter.value;
+    paging.bookings = 1;
+    if (!studioBookingsStatusFilter) studioBookingsCache = null;
+    load(loadStudioBookings);
+  });
+  const toolbar = el("div", "booking-toolbar");
+  toolbar.append(statusFilter);
+  box.append(toolbar);
+
+  if (!total) {
+    box.append(el("p", "empty", studioBookingsStatusFilter ? "No bookings with this status." : "No bookings at the studio yet."));
     return;
   }
   const seenGroups = new Set();
   box.append(
     table(
       ["Date", "Time", "Studio / room", "Customer", "Total", "Status", "Actions"],
-      data.bookings.map(b => {
+      bookings.map(b => {
         const status = bookingStatus(b);
         const pending = b.payment && ["pending_payment", "pending_review", "expired"].includes(b.payment.status);
         let actions = "";
@@ -301,7 +409,7 @@ async function loadStudioBookings() {
         ];
       })
     ),
-    pager("bookings", data.total, loadStudioBookings)
+    pager("bookings", total, loadStudioBookings)
   );
 }
 
@@ -323,7 +431,11 @@ async function loadPendingPayments() {
       const actions = el("div", "booking-actions");
       actions.append(
         btn("Verify payment", "", async () => {
-          if (!confirm("Verify this GCash transfer and confirm all dates in this request?")) return;
+          if (!await confirmAction({
+            title: "Verify this payment?",
+            message: "Confirm that you verified the GCash transfer. This will approve the payment and confirm all dates in this request.",
+            confirmLabel: "Verify payment",
+          })) return;
           if (await attempt(() => api.reviewBookingPayment(payment.id, true), "Payment verified and booking confirmed.")) {
             try {
               await reloadBookings();
@@ -333,7 +445,12 @@ async function loadPendingPayments() {
           }
         }),
         btn("Reject", "danger", async () => {
-          if (!confirm("Reject this payment reference and release all dates? Handle any refund manually if needed.")) return;
+          if (!await confirmAction({
+            title: "Reject this payment?",
+            message: "Reject the submitted GCash reference and release all held dates? Any refund must be handled manually by the studio.",
+            confirmLabel: "Reject payment",
+            danger: true,
+          })) return;
           if (await attempt(() => api.reviewBookingPayment(payment.id, false), "Payment rejected; held dates released.")) {
             try {
               await reloadBookings();
