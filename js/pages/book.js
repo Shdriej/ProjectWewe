@@ -439,6 +439,7 @@ $("#booking-form").addEventListener("submit", async e => {
 
   const button = $("#book");
   button.disabled = true;
+  button.setAttribute("aria-busy", "true");
   const dates = state.selectedDates.length ? [...state.selectedDates].sort() : [state.date];
   const clientName = $("#client-name-field").hidden ? "" : $("#client-name").value.trim();
   try {
@@ -468,6 +469,9 @@ $("#booking-form").addEventListener("submit", async e => {
     if (err.status === 401) { location.href = loginUrl(); return; }
     await refresh();
     showError(err.message);
+  } finally {
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
   }
 });
 

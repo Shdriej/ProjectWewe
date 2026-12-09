@@ -18,6 +18,13 @@
 .login-page .top p {
   margin-bottom: 0;
   color: var(--ash);
+  text-align: center;
+}
+
+.login-page .login-page-subtitle {
+  width: 100%;
+  margin-inline: auto;
+  text-align: center;
 }
 
 .login-page .authbox {
@@ -96,7 +103,10 @@
   font-size: 12px;
 }
 
-.login-page .login-note { margin-top: 16px; }
+.login-page .login-note {
+  margin-top: 16px;
+  text-align: center;
+}
 
 .login-page .text-button {
   display: block;
