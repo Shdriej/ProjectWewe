@@ -166,6 +166,9 @@
 .metric-card small { color: var(--ash); font-family: var(--mono); font-size: 11px; text-transform: uppercase; }
 .metric-card strong { margin: 18px 0 auto; font-family: var(--serif); font-size: 52px; font-weight: 400; line-height: 1; }
 .metric-card small { margin-top: 14px; text-transform: none; }
+.income-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+.income-grid .income-card { min-height: 132px; }
+.income-grid .income-card strong { font-size: clamp(30px, 4vw, 44px); overflow-wrap: anywhere; }
 
 .dashboard-page main.stack { padding-bottom: 120px; }
 .dashboard-page main.stack > section { scroll-margin-top: 96px; }
@@ -248,6 +251,7 @@
 
 @media (max-width: 900px) {
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .income-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 700px) {
