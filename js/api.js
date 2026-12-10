@@ -673,6 +673,20 @@ const api = (() => {
       return { users: data.map(toProfile), total: count || 0, page, limit };
     },
 
+    registeredAccounts: async params => {
+      await requireRole("owner", "admin");
+      const page = Math.max(1, Number(params && params.page) || 1);
+      const limit = Math.min(100, Math.max(1, Number(params && params.limit) || 15));
+      const from = (page - 1) * limit;
+      const { data, error, count } = await client()
+        .from("profiles")
+        .select("id,email,full_name,role,created_at", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .range(from, from + limit - 1);
+      if (error) unwrap({ error });
+      return { accounts: data.map(toProfile), total: count || 0, page, limit };
+    },
+
     setRole: async (id, role) => {
       await requireRole("admin");
       unwrap(await client().rpc("admin_set_profile_role", { p_user_id: id, p_role: role }));

@@ -169,6 +169,19 @@ as $$
   );
 $$;
 
+create or replace function public.user_is_owner_or_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1 from public.profiles
+    where id = (select auth.uid()) and role in ('owner', 'admin')
+  );
+$$;
+
 create or replace function public.user_manages_studio(p_studio_id uuid)
 returns boolean
 language sql
@@ -223,6 +236,7 @@ create policy "Profiles are visible to their user and studio managers"
   using (
     id = (select auth.uid())
     or (select public.user_is_admin())
+    or (select public.user_is_owner_or_admin())
     or exists (
       select 1 from public.bookings b
       where b.user_id = profiles.id and (select public.user_manages_studio(b.studio_id))
@@ -717,6 +731,7 @@ revoke all on function public.create_gig(uuid, text, text, text, numeric, date, 
 revoke all on function public.deactivate_room(uuid) from public, anon;
 revoke all on function public.admin_set_profile_role(uuid, text) from public, anon;
 grant execute on function public.user_is_admin() to authenticated;
+grant execute on function public.user_is_owner_or_admin() to authenticated;
 grant execute on function public.user_manages_studio(uuid) to authenticated;
 grant execute on function public.user_manages_studio(uuid) to anon;
 grant execute on function public.get_room_schedule(uuid, date) to anon, authenticated;
