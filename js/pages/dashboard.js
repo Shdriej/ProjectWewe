@@ -1,7 +1,7 @@
 "use strict";
 
 let studios = [];                        // studios this user manages, each with its rooms
-const paging = { bookings: 1, users: 1 };
+const paging = { bookings: 1, users: 1, accounts: 1 };
 const PAGE_SIZE = 15;
 let myBookings = [];
 let myBookingsStatusFilter = "";
@@ -644,6 +644,24 @@ async function loadPendingPayments() {
 }
 
 /* ============ Users (admin) ============ */
+async function loadRegisteredAccounts() {
+  const box = $("#registered-account-list");
+  const data = await api.registeredAccounts({ page: paging.accounts, limit: PAGE_SIZE });
+  box.replaceChildren();
+  box.append(
+    table(
+      ["Name", "Email", "Role", "Registered"],
+      data.accounts.map(account => [
+        account.name,
+        account.email,
+        account.role,
+        new Date(account.createdAt).toLocaleDateString(),
+      ])
+    ),
+    pager("accounts", data.total, loadRegisteredAccounts)
+  );
+}
+
 async function loadUsers() {
   const box = $("#user-list");
   const data = await api.users({ page: paging.users, limit: PAGE_SIZE });
@@ -799,6 +817,11 @@ async function init() {
     fillHourSelects();
     wireForms();
     jobs.push(load(loadStudios), load(loadGigs), load(loadStudioBookings), load(loadPendingPayments), load(loadBookingNotifications), load(loadIncomeSummary));
+  }
+  if (currentUser.role === "owner") {
+    document.querySelectorAll("[data-owner]").forEach(node => { node.hidden = false; });
+    $("#sec-accounts").hidden = false;
+    jobs.push(load(loadRegisteredAccounts));
   }
   if (currentUser.role === "admin") {
     document.querySelectorAll("[data-admin]").forEach(node => { node.hidden = false; });
