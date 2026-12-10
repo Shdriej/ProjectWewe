@@ -244,7 +244,7 @@ async function refreshBookingNotifications() {
     if (isManager()) {
       const data = await api.studioBookings({ page: 1, limit: 100 });
       renderBookingNotifications(data.bookings, "owner", true);
-      await Promise.all([loadStudioBookings(), loadPendingPayments()]);
+      await Promise.all([loadStudioBookings(), loadPendingPayments(), loadIncomeSummary()]);
     } else {
       myBookings = await api.myBookings();
       renderMyBookings();
@@ -305,7 +305,7 @@ function bookingActions(b, seenGroups) {
 function reloadBookings() {
   studioBookingsCache = null;
   const jobs = [loadMyBookings()];
-  if (isManager()) jobs.push(loadStudioBookings(), loadPendingPayments());
+  if (isManager()) jobs.push(loadStudioBookings(), loadPendingPayments(), loadIncomeSummary());
   return Promise.all(jobs);
 }
 
@@ -488,6 +488,30 @@ async function fetchAllStudioBookings() {
     bookings.push(...data.bookings);
   }
   return bookings;
+}
+
+async function loadIncomeSummary() {
+  const bookings = await fetchAllStudioBookings();
+  const confirmedBookings = bookings.filter(booking => booking.status === "confirmed");
+  const bookingValue = confirmedBookings.reduce((sum, booking) => sum + Math.round(booking.total * 100), 0) / 100;
+  const countedPayments = new Set();
+  const gcashDepositCents = confirmedBookings.reduce((sum, booking) => {
+    if (booking.payment?.status !== "confirmed" || countedPayments.has(booking.payment.id)) return sum;
+    countedPayments.add(booking.payment.id);
+    return sum + Math.round(booking.payment.deposit * 100);
+  }, 0);
+  const gcashDeposits = gcashDepositCents / 100;
+  const root = $("#studio-income");
+  root.replaceChildren(
+    incomeMetricCard("Confirmed booking value", money(bookingValue), "Confirmed room reservations"),
+    incomeMetricCard("Verified GCash deposits", money(gcashDeposits), "Approved payments, counted once per request")
+  );
+}
+
+function incomeMetricCard(label, value, detail) {
+  const card = el("article", "metric-card income-card");
+  card.append(el("span", "", label), el("strong", "", value), el("small", "", detail));
+  return card;
 }
 
 async function loadStudioBookings() {
@@ -774,7 +798,7 @@ async function init() {
     ["#sec-studios", "#sec-gigs", "#sec-studio-bookings", "#sec-payment-review"].forEach(s => { $(s).hidden = false; });
     fillHourSelects();
     wireForms();
-    jobs.push(load(loadStudios), load(loadGigs), load(loadStudioBookings), load(loadPendingPayments), load(loadBookingNotifications));
+    jobs.push(load(loadStudios), load(loadGigs), load(loadStudioBookings), load(loadPendingPayments), load(loadBookingNotifications), load(loadIncomeSummary));
   }
   if (currentUser.role === "admin") {
     document.querySelectorAll("[data-admin]").forEach(node => { node.hidden = false; });
